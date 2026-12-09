@@ -30,5 +30,7 @@ GLboolean playra_glIsTexture(GLuint texture);
 void playra_glFlush(void);
 void playra_glActiveTexture(GLenum texture);
 void playra_glFramebufferTexture2D(GLenum target, GLenum attachment, GLenum textarget, GLuint texture, GLint level);
+const GLubyte *playra_glGetString(GLenum name);
+const GLubyte *playra_glGetStringi(GLenum name, GLuint index);
 
 #endif

@@ -483,6 +483,36 @@ void playra_glFlush(void)
 {
 }
 
+/*
+ * glGetString/glGetStringi on a lost context: WebGL answers null to every getParameter and to
+ * getSupportedExtensions, and emscripten's implementations of these two calls then throw a TypeError
+ * (they parse the strings). The engine's deferred GL error check reads them while it writes the graphics
+ * log, so the page stopped with "Cannot read properties of null (reading 'match')" instead of the OpenGL
+ * error it was about to report. On a lost context both answer an empty string; a context that is not lost
+ * goes straight to emscripten, whose answers it caches anyway.
+ */
+EM_JS(int, playra_gl_context_lost, (void), {
+	return typeof GLctx !== 'undefined' && GLctx && GLctx.isContextLost() ? 1 : 0;
+});
+
+static const GLubyte empty_string[1] = { 0 };
+
+const GLubyte *playra_glGetString(GLenum name)
+{
+	if (playra_gl_context_lost())
+		return empty_string;
+
+	return glGetString(name);
+}
+
+const GLubyte *playra_glGetStringi(GLenum name, GLuint index)
+{
+	if (playra_gl_context_lost())
+		return empty_string;
+
+	return glGetStringi(name, index);
+}
+
 /* The calls the shim replaces. OpenRA.Web/tools/gen-gl-signatures.py reads this table: the engine's direct GL
  * bindings (DllImports in the generated GLEntryPoints) call these functions instead of the GL ones of the same name. */
 static const struct
@@ -501,6 +531,8 @@ static const struct
 	{ "glFlush", (void *)playra_glFlush },
 	{ "glActiveTexture", (void *)playra_glActiveTexture },
 	{ "glFramebufferTexture2D", (void *)playra_glFramebufferTexture2D },
+	{ "glGetString", (void *)playra_glGetString },
+	{ "glGetStringi", (void *)playra_glGetStringi },
 };
 
 void *playra_gl_get_proc_address(const char *name)
