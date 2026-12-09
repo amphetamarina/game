@@ -1,6 +1,6 @@
-# Upstream files that the playra patch set may change, relative to the upstream tag in build-web.sh.
+# Upstream files that the playra patch set may change, relative to the upstream base in build-web.sh (UPSTREAM_TAG, or UPSTREAM_PREP when set).
 # An official build (one stamped with the upstream version, which servers accept) refuses to build
-# if any other file outside OpenRA.Web/ differs from the tag: the server admits a client by its mod
+# if any other file outside OpenRA.Web/ differs from that base: the server admits a client by its mod
 # and version string alone, so code it runs must be upstream's plus these reviewed patches.
 # mods/, glsl/ and "global mix database.dat" must always equal the tag.
 # Add a file here only together with the review of its change.

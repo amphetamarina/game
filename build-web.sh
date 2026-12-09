@@ -10,9 +10,10 @@
 #   official (default)  Stamps the upstream release version (UPSTREAM_TAG below) into VERSION and
 #                       every mod.yaml. Game servers admit a client by its mod and version string
 #                       alone, so this build refuses to run unless the working tree is clean, HEAD
-#                       is based on UPSTREAM_TAG (merges included: every commit since the tag descends
-#                       from it), the mod data equals the tag and every other changed upstream file
-#                       is listed in OpenRA.Web/upstream-patches.txt. It compiles and
+#                       is based on the upstream base (merges included: every commit since the base
+#                       descends from it), the mod data equals the tag and every other changed upstream
+#                       file is listed in OpenRA.Web/upstream-patches.txt. The base is UPSTREAM_TAG, or
+#                       the commit UPSTREAM_PREP of upstream's release branch (see below). It compiles and
 #                       packages a "git archive HEAD" export, never the working tree. The page ignores
 #                       debug URL parameters.
 #   dev (PLAYRA_DEV=1)   Builds the working tree as it is and stamps {DEV_VERSION}, which no release
@@ -81,6 +82,11 @@ fail()
 
 # The upstream release this branch is based on. Official builds carry exactly this version string.
 UPSTREAM_TAG="playtest-20261026"
+# Optional: the commit of upstream's release preparation branch (prep-2610) this branch is based on,
+# when that branch carries fixes cut after UPSTREAM_TAG. It must descend from the tag and keep its mod
+# data, so the build still carries the tag's version and joins the tag's servers; the gate then checks
+# ancestry and the upstream patch list against this commit. Empty to build on the tag itself.
+UPSTREAM_PREP="eec1064cda4fc5d43e84f9c14453fcf3eca49e2c"
 
 # Pinned toolchain. The Mono runtime is part of the simulation's determinism (numeric conversions,
 # the interpreter bug worked around in main.js with MONO_INTERPRETER_OPTIONS=-tiering), so a different
@@ -135,19 +141,29 @@ else
 	[ -z "${DIRTY}" ] || fail "the working tree has uncommitted or untracked changes; an official build must match a commit (commit them, or use PLAYRA_DEV=1):
 ${DIRTY}"
 	git -C "${ROOT}" rev-parse -q --verify "refs/tags/${UPSTREAM_TAG}^{commit}" > /dev/null || fail "tag ${UPSTREAM_TAG} not found (git fetch --tags upstream)"
-	git -C "${ROOT}" merge-base --is-ancestor "${UPSTREAM_TAG}" HEAD || fail "HEAD is not based on ${UPSTREAM_TAG}"
-	# A merge can bring in history that does not start at the tag (another release, a branch cut before the tag):
-	# every commit since the tag must descend from it. The checks below compare trees, so they hold for merges.
-	git -C "${ROOT}" rev-list --ancestry-path "${UPSTREAM_TAG}..HEAD" > "${OBJ}/ancestry.list"
-	FOREIGN="$(git -C "${ROOT}" rev-list "${UPSTREAM_TAG}..HEAD" | grep -vxF -f "${OBJ}/ancestry.list" || true)"
-	[ -z "${FOREIGN}" ] || fail "HEAD has $(echo "${FOREIGN}" | wc -l) commits since ${UPSTREAM_TAG} that do not descend from it (merged from another base), for example:
+	UPSTREAM_BASE="refs/tags/${UPSTREAM_TAG}"
+	UPSTREAM_NAME="${UPSTREAM_TAG}"
+	if [ -n "${UPSTREAM_PREP}" ]; then
+		git -C "${ROOT}" rev-parse -q --verify "${UPSTREAM_PREP}^{commit}" > /dev/null || fail "upstream commit ${UPSTREAM_PREP} not found (git fetch upstream)"
+		git -C "${ROOT}" merge-base --is-ancestor "${UPSTREAM_TAG}" "${UPSTREAM_PREP}" || fail "upstream commit ${UPSTREAM_PREP} is not based on ${UPSTREAM_TAG}"
+		git -C "${ROOT}" diff --quiet "${UPSTREAM_TAG}" "${UPSTREAM_PREP}" -- mods glsl "global mix database.dat" \
+			|| fail "upstream commit ${UPSTREAM_PREP} changes the mod data of ${UPSTREAM_TAG}; it needs its own release"
+		UPSTREAM_BASE="${UPSTREAM_PREP}"
+		UPSTREAM_NAME="${UPSTREAM_TAG} + upstream ${UPSTREAM_PREP}"
+	fi
+	git -C "${ROOT}" merge-base --is-ancestor "${UPSTREAM_BASE}" HEAD || fail "HEAD is not based on ${UPSTREAM_NAME}"
+	# A merge can bring in history that does not start at the base (another release, a branch cut before the tag):
+	# every commit since the base must descend from it. The checks below compare trees, so they hold for merges.
+	git -C "${ROOT}" rev-list --ancestry-path "${UPSTREAM_BASE}..HEAD" > "${OBJ}/ancestry.list"
+	FOREIGN="$(git -C "${ROOT}" rev-list "${UPSTREAM_BASE}..HEAD" | grep -vxF -f "${OBJ}/ancestry.list" || true)"
+	[ -z "${FOREIGN}" ] || fail "HEAD has $(echo "${FOREIGN}" | wc -l) commits since ${UPSTREAM_NAME} that do not descend from it (merged from another base), for example:
 $(echo "${FOREIGN}" | head -5 | xargs git -C "${ROOT}" log --no-walk --oneline)"
 	git -C "${ROOT}" diff --quiet "${UPSTREAM_TAG}" HEAD -- mods glsl "global mix database.dat" \
 		|| fail "mod data differs from ${UPSTREAM_TAG}; servers would accept a client running other rules:
 $(git -C "${ROOT}" diff --stat "${UPSTREAM_TAG}" HEAD -- mods glsl "global mix database.dat")"
 	grep -v '^#' "${WEB}/upstream-patches.txt" | sed '/^[[:space:]]*$/d' > "${OBJ}/upstream-patches.list"
-	UNEXPECTED="$(git -C "${ROOT}" diff --name-only "${UPSTREAM_TAG}" HEAD | grep -v '^OpenRA\.Web/' | grep -vxF -f "${OBJ}/upstream-patches.list" || true)"
-	[ -z "${UNEXPECTED}" ] || fail "files changed since ${UPSTREAM_TAG} that are not in OpenRA.Web/upstream-patches.txt:
+	UNEXPECTED="$(git -C "${ROOT}" diff --name-only "${UPSTREAM_BASE}" HEAD | grep -v '^OpenRA\.Web/' | grep -vxF -f "${OBJ}/upstream-patches.list" || true)"
+	[ -z "${UNEXPECTED}" ] || fail "files changed since ${UPSTREAM_NAME} that are not in OpenRA.Web/upstream-patches.txt:
 ${UNEXPECTED}"
 
 	VERSION="${UPSTREAM_TAG}"
@@ -155,7 +171,7 @@ ${UNEXPECTED}"
 	rm -rf "${SRC}"
 	mkdir -p "${SRC}"
 	git -C "${ROOT}" archive --format=tar HEAD | tar -x -C "${SRC}"
-	echo "Official build of ${COMMIT} (git archive), version ${VERSION}"
+	echo "Official build of ${COMMIT} (git archive) on ${UPSTREAM_NAME}, version ${VERSION}"
 fi
 SRC_WEB="${SRC}/OpenRA.Web"
 
