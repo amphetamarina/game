@@ -316,7 +316,7 @@ EOF
 
 echo "== dotnet publish (${CONFIGURATION}, AOT=${PLAYRA_AOT})"
 RUN_AOT=false
-LINK_OPT="-O2"
+LINK_OPT="${PLAYRA_LINK_OPT:--O2}"
 if [ "${PLAYRA_AOT}" = "1" ]; then
 	RUN_AOT=true
 	# emcc's -O2 link step runs wasm-opt over the whole AOT module, which needs more than 6 GB.
