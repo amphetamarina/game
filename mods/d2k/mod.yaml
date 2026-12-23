@@ -185,6 +185,7 @@ ServerTraits:
 	SkirmishLogic
 	PlayerPinger
 	MasterServerPinger
+	MatchAutoStart
 
 ChromeMetrics:
 	common|metrics.yaml
