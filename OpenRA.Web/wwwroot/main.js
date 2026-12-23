@@ -366,9 +366,21 @@ async function loadContent(build, store) {
 	return { files: result.files };
 }
 
+// The mod the build was packaged with (build.mods is a space separated list, the first is the game).
+function primaryMod() {
+	return String((PlayRA.build && PlayRA.build.mods) || 'ra').split(' ')[0];
+}
+
+// What the packaged mod is called on screen.
+const MOD_TITLES = { ra: 'Red Alert', d2k: 'Dune 2000' };
+function modTitle() {
+	const mod = primaryMod();
+	return MOD_TITLES[mod] || mod.toUpperCase();
+}
+
 function bootArguments(size, proxy) {
 	const args = [
-		`Game.Mod=${debugParam('mod') || 'ra'}`,
+		`Game.Mod=${debugParam('mod') || primaryMod()}`,
 		'Engine.EngineDir=/openra',
 		'Engine.SupportDir=/support',
 		'Graphics.Mode=Windowed',
@@ -865,6 +877,8 @@ async function main() {
 		throw new Error(`Failed to download data/build.json (${e && e.message || e}). Check the connection and try again.`);
 	});
 	devBuild = build.dev === true;
+	document.querySelector('#panel h1').textContent = `OpenRA: ${modTitle()}`;
+	document.title = `OpenRA: ${modTitle()}`;
 	const storageName = PlayRA.storageName = storageNameFor(build);
 	if (build.contentUrl)
 		ui.note.textContent = 'First visit: the original Red Alert game files (freeware), about 13 MB, are downloaded from this site and kept in this browser, so later visits start without downloading them again.';
