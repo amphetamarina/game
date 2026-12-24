@@ -26,7 +26,14 @@ namespace OpenRA.Mods.Common.Server
 		// ServerTrait instances are created with no arguments, so these are constants.
 		const int Players = 2;
 		const string TimeLimitOption = "timelimit";
-		const string TimeLimit = "10";
+		public const string DefaultTimeLimit = "10";
+
+		/// <summary>
+		/// Minutes the match lasts, as the "timelimit" lobby option. The page sets it before the
+		/// server starts (SessionTransport.HostSession): 10 in a real match, 1 in the end-to-end
+		/// test, which cannot wait ten minutes for the time limit to expire.
+		/// </summary>
+		public static string TimeLimit = DefaultTimeLimit;
 
 		bool started;
 

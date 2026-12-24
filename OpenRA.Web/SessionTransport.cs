@@ -82,6 +82,16 @@ namespace OpenRA.Web
 			return inPage.Server.LobbyInfo.GlobalSettings.Map;
 		}
 
+		/// <summary>
+		/// Minutes the match lasts once it starts (the "timelimit" lobby option, 10 by default). The
+		/// end-to-end test sets 1 so it can watch the match end without waiting ten minutes.
+		/// </summary>
+		[JSExport]
+		public static void SetTimeLimit(string minutes)
+		{
+			OpenRA.Mods.Common.Server.MatchAutoStart.TimeLimit = minutes;
+		}
+
 		/// <summary>Builds the invite code (offer + ICE candidates) the host gives the guest.</summary>
 		[JSExport]
 		public static Task<string> CreateInvite() => JsCreateOffer();
