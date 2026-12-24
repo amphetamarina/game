@@ -37,6 +37,25 @@ export function installSessionPanel(session, host) {
 		joinBox.hidden = which !== 'join';
 	};
 
+	// The invite travels in the URL hash: the guest opens the link and the code is already there.
+	// The hash is never sent to the server, so the code stays out of any request log.
+	const HASH = '#invite=';
+	const linkOf = code => `${location.origin}${location.pathname}${location.search}${HASH}${code}`;
+	const codeOf = text => {
+		const t = text.trim();
+		const at = t.indexOf(HASH);
+		if (at >= 0)
+			return t.slice(at + HASH.length).trim();
+
+		// A bare link whose hash got mangled by the chat app: take the last path fragment.
+		if (/^https?:\/\//i.test(t)) {
+			const hash = t.slice(t.indexOf('#') + 1);
+			return hash.startsWith('invite=') ? hash.slice(7) : hash;
+		}
+
+		return t;
+	};
+
 	panel.hidden = false;
 	show(null);
 
@@ -45,9 +64,10 @@ export function installSessionPanel(session, host) {
 			show('host');
 			say('Starting the match server in this page...');
 			const map = session.HostSession('');
-			say('Creating the invite code...');
-			inviteOut.value = await session.CreateInvite();
-			say(`Invite code ready (map ${map}). Send it to your opponent, then paste their answer below.`);
+			say('Creating the invite link...');
+			const code = await session.CreateInvite();
+			inviteOut.value = linkOf(code);
+			say(`Invite link ready (map ${map}). Send it to your opponent, then paste their answer below.`);
 		} catch (e) {
 			say(`Could not host: ${e && e.message || e}`);
 		}
@@ -55,18 +75,30 @@ export function installSessionPanel(session, host) {
 
 	$('session-join-button').onclick = () => {
 		show('join');
-		say('Paste the invite code you received.');
+		say('Paste the invite link you received.');
+	};
+
+	// Opened from an invite link: go straight to the join box with the code filled in.
+	const fromHash = () => {
+		const m = new RegExp(HASH + '(.+)$').exec(location.hash);
+		if (!m)
+			return false;
+
+		show('join');
+		inviteIn.value = linkOf(decodeURIComponent(m[1]));
+		say('Invite link opened. Click Accept invite, then send the answer code back.');
+		return true;
 	};
 
 	$('session-accept-invite').onclick = async () => {
 		try {
-			const code = inviteIn.value.trim();
+			const code = codeOf(inviteIn.value);
 			if (!code) {
-				say('Paste the invite code first.');
+				say('Paste the invite link first.');
 				return;
 			}
 
-			say('Reading the invite code...');
+			say('Reading the invite link...');
 			answerOut.value = await session.AcceptInvite(code);
 			say('Answer code ready. Send it back to the host, then the match starts.');
 			session.JoinSession();
@@ -125,5 +157,6 @@ export function installSessionPanel(session, host) {
 	};
 
 	watch();
+	fromHash();
 	return panel;
 }
