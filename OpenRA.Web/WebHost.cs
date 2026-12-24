@@ -64,7 +64,7 @@ namespace OpenRA.Web
 
 			try
 			{
-				Network.NetworkConnection.StreamTransportFactory = WebSocketTransport.Open;
+				Network.NetworkConnection.StreamTransportFactory = SessionTransport.Open;
 				Game.BrowserNotify = JsNotify;
 				Game.BrowserRestart = JsRestart;
 				Game.BrowserCopyText = JsCopyText;
@@ -88,6 +88,7 @@ namespace OpenRA.Web
 			bool running;
 			try
 			{
+				SessionTransport.Tick();
 				running = Game.BrowserFrame(render);
 			}
 			catch (Exception e)
@@ -117,6 +118,7 @@ namespace OpenRA.Web
 			bool running;
 			try
 			{
+				SessionTransport.Tick();
 				running = Game.BrowserFrame(Game.BrowserFrameKind.Logic);
 			}
 			catch (Exception e)
