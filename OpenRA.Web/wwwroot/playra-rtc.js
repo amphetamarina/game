@@ -24,8 +24,14 @@ const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }];
 // pasted code cannot carry).
 const GATHER_TIMEOUT_MS = 4000;
 
-const encode = value => btoa(unescape(encodeURIComponent(JSON.stringify(value))));
-const decode = text => JSON.parse(decodeURIComponent(escape(atob(text.trim()))));
+// The codes travel in chat and, for the invite, in a URL hash, so they are base64url: no +, / or =
+// to be escaped or broken by a chat app. decode accepts the plain base64 of older codes too.
+const encode = value => btoa(unescape(encodeURIComponent(JSON.stringify(value))))
+	.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const decode = text => {
+	const b64 = text.trim().replace(/-/g, '+').replace(/_/g, '/');
+	return JSON.parse(decodeURIComponent(escape(atob(b64 + '='.repeat((4 - b64.length % 4) % 4)))));
+};
 
 function waitForIce(pc) {
 	return new Promise(resolve => {
@@ -57,6 +63,21 @@ export function createRtcModule(getTransport) {
 	let role = null;
 	let closed = false;
 
+	// The channel closed, or the peer connection failed under it (the host closed the tab, the
+	// network dropped): tell the engine once, so the guest sees "the host left" instead of a frozen
+	// battlefield.
+	let ended = false;
+	const end = (reason, error) => {
+		if (ended || closed)
+			return;
+
+		ended = true;
+		if (role === 'host')
+			getTransport().OnHostClose(reason, error);
+		else
+			getTransport().OnGuestClose(reason, error);
+	};
+
 	const wireChannel = ch => {
 		ch.binaryType = 'arraybuffer';
 		ch.onopen = () => {
@@ -74,19 +95,28 @@ export function createRtcModule(getTransport) {
 				getTransport().OnGuestMessage(bytes);
 		};
 
-		ch.onclose = () => {
-			if (role === 'host')
-				getTransport().OnHostClose('The guest left');
-			else
-				getTransport().OnGuestClose('The host left');
-		};
+		ch.onclose = () => end(
+			role === 'host' ? 'The guest left' : 'The host left',
+			role === 'host' ? 'The other player left the match.' : 'The host left the match. Reload the page to host or join again.');
 	};
 
 	const newPeer = () => {
 		pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
 		pc.onconnectionstatechange = () => {
-			if (pc && (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') && !closed)
-				console.warn(`[playra] session connection ${pc.connectionState}`);
+			if (!pc || closed || pc.connectionState !== 'failed' && pc.connectionState !== 'disconnected')
+				return;
+
+			console.warn(`[playra] session connection ${pc.connectionState}`);
+			// disconnected can recover on its own; failed cannot. Give disconnected a moment.
+			if (pc.connectionState === 'failed')
+				end('The connection failed', 'The connection to the other player was lost. Reload the page to host or join again.');
+			else {
+				const peer = pc;
+				setTimeout(() => {
+					if (pc === peer && !closed && peer.connectionState === 'disconnected')
+						end('The connection dropped', 'The connection to the other player was lost. Reload the page to host or join again.');
+				}, 5000);
+			}
 		};
 
 		return pc;
@@ -99,6 +129,7 @@ export function createRtcModule(getTransport) {
 		async createOffer() {
 			role = 'host';
 			closed = false;
+			ended = false;
 			newPeer();
 			channel = pc.createDataChannel('game', { ordered: true });
 			wireChannel(channel);
@@ -118,6 +149,7 @@ export function createRtcModule(getTransport) {
 		async acceptOffer(code) {
 			role = 'guest';
 			closed = false;
+			ended = false;
 			newPeer();
 			pc.ondatachannel = e => {
 				channel = e.channel;
@@ -135,6 +167,12 @@ export function createRtcModule(getTransport) {
 		send(view) {
 			if (channel && channel.readyState === 'open')
 				channel.send(view.slice());
+		},
+
+		// True while a session is open: the host's tab is the server, so leaving it ends the match
+		// for both players and the page asks before unloading.
+		active() {
+			return pc !== null && !closed;
 		},
 
 		close() {
