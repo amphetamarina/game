@@ -43,6 +43,12 @@
 #   PLAYRA_MASTER_RELAY  The relay's master server route (versioncheck, gamenews): a path, default "master",
 #                       or an https:// URL on another host (the relay must allow the page's origin, -master-cors);
 #                       "none" leaves those requests going to master.openra.net (CORS-blocked)
+#   PLAYRA_TURN          a TURN relay for the serverless session, as comma separated turn: URLs (e.g.
+#                       "turn:turn.example.com:3478,turn:turn.example.com:443?transport=tcp"); written to
+#                       build.json and used by the page's RTCPeerConnection next to the public STUN server.
+#                       Empty (default): STUN only, which fails behind strict symmetric NATs.
+#   PLAYRA_TURN_USER     the TURN long-term credential username (required with PLAYRA_TURN)
+#   PLAYRA_TURN_CRED     the TURN long-term credential password (required with PLAYRA_TURN)
 #   PLAYRA_STORAGE_NAME  IndexedDB database name; default "playra" at the root of a site, "playra:<path>" under a path
 #   PLAYRA_META_CSP      1 writes the Content-Security-Policy into index.html as <meta http-equiv> too, for hosts
 #                       that cannot be relied on to send the header (object storage behind a CDN)
@@ -475,6 +481,24 @@ if [ "${PLAYRA_DEV}" != "1" ]; then
 	[ -z "${PLAYRA_MASTER_RELAY}" ] || printf '%s' "${PLAYRA_MASTER_RELAY}" | grep -Eq '^(https://|http://(127\.0\.0\.1|localhost|\[::1\])[:/]|[A-Za-z0-9._~/-]*$)' \
 		|| fail "official builds need an https:// master route (or a same-origin path): ${PLAYRA_MASTER_RELAY}"
 fi
+PLAYRA_TURN="${PLAYRA_TURN:-}"
+PLAYRA_TURN_USER="${PLAYRA_TURN_USER:-}"
+PLAYRA_TURN_CRED="${PLAYRA_TURN_CRED:-}"
+if [ -n "${PLAYRA_TURN}" ]; then
+	[ -n "${PLAYRA_TURN_USER}" ] && [ -n "${PLAYRA_TURN_CRED}" ] || fail "PLAYRA_TURN needs PLAYRA_TURN_USER and PLAYRA_TURN_CRED"
+	printf '%s' "${PLAYRA_TURN}" | grep -Eq '^(turn|turns):[A-Za-z0-9._:-]+([?][A-Za-z0-9._=&-]*)?(,(turn|turns):[A-Za-z0-9._:-]+([?][A-Za-z0-9._=&-]*)?)*$' \
+		|| fail "PLAYRA_TURN must be comma separated turn: URLs: ${PLAYRA_TURN}"
+fi
+# build.json's "turn" value: null, or {"urls":[...],"username":"...","credential":"..."}.
+TURN_JSON=""
+if [ -n "${PLAYRA_TURN}" ]; then
+	TURN_JSON="$(python3 -I - "${PLAYRA_TURN}" "${PLAYRA_TURN_USER}" "${PLAYRA_TURN_CRED}" << 'PY'
+import json, sys
+urls = [u for u in sys.argv[1].split(",") if u]
+print(json.dumps({"urls": urls, "username": sys.argv[2], "credential": sys.argv[3]}, separators=(",", ":")))
+PY
+)"
+fi
 PLAYRA_STORAGE_NAME="${PLAYRA_STORAGE_NAME:-}"
 [ -z "${PLAYRA_STORAGE_NAME}" ] || printf '%s' "${PLAYRA_STORAGE_NAME}" | grep -Eq '^[A-Za-z0-9:/._-]{0,64}$' || fail "PLAYRA_STORAGE_NAME must be a plain name: ${PLAYRA_STORAGE_NAME}"
 
@@ -495,7 +519,7 @@ fi
 FRAMEWORK_BYTES="$(cat "${DIST}"/_framework/*.br | wc -c)"
 
 cat > "${DIST}/data/build.json" << EOF
-{"version":"${VERSION}","commit":"${COMMIT}","dev":${DEV_BOOL},"configuration":"${CONFIGURATION}","aot":${RUN_AOT},"runtime":"${DOTNET_RUNTIME_VERSION}","mods":"${PLAYRA_MODS}","target":"${PLAYRA_TARGET:-}","content":$([ -n "${PLAYRA_CONTENT_DIR:-}" ] && echo true || echo false),"proxy":"${PLAYRA_RELAY_URL}","contentRelay":"${PLAYRA_CONTENT_RELAY}","contentUrl":"${PLAYRA_CONTENT_URL}","masterRelay":"${PLAYRA_MASTER_RELAY}","storage":"${PLAYRA_STORAGE_NAME}","engineData":"data/engine.${ENGINE_HASH}","mapData":"${MAP_DATA}","contentManifest":"data/content-packages.json","frameworkBytes":${FRAMEWORK_BYTES},"aotProfiler":${AOT_PROFILER}}
+{"version":"${VERSION}","commit":"${COMMIT}","dev":${DEV_BOOL},"configuration":"${CONFIGURATION}","aot":${RUN_AOT},"runtime":"${DOTNET_RUNTIME_VERSION}","mods":"${PLAYRA_MODS}","target":"${PLAYRA_TARGET:-}","content":$([ -n "${PLAYRA_CONTENT_DIR:-}" ] && echo true || echo false),"proxy":"${PLAYRA_RELAY_URL}","contentRelay":"${PLAYRA_CONTENT_RELAY}","contentUrl":"${PLAYRA_CONTENT_URL}","masterRelay":"${PLAYRA_MASTER_RELAY}","storage":"${PLAYRA_STORAGE_NAME}","engineData":"data/engine.${ENGINE_HASH}","mapData":"${MAP_DATA}","contentManifest":"data/content-packages.json","frameworkBytes":${FRAMEWORK_BYTES},"aotProfiler":${AOT_PROFILER},"turn":${TURN_JSON:-null}}
 EOF
 
 # The page title (PLAYRA_PAGE_TITLE). Only the browser tab's title: the game's own name and window title stay.

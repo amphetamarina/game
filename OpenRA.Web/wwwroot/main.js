@@ -967,7 +967,7 @@ async function main() {
 	// DataChannel, driven by the engine's exports. The module is registered before Boot so the
 	// engine can import it as soon as the first session starts.
 	let sessionExports = null;
-	const rtc = createRtcModule(() => sessionExports);
+	const rtc = createRtcModule(() => sessionExports, build);
 	setModuleImports('playra-rtc', rtc);
 	PlayRA.rtc = rtc;
 	// The engine shows errors it recovered from (a UI action that failed) as a notice, asks for a

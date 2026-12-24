@@ -17,7 +17,19 @@
 
 // A public STUN server only tells each side its own public address; no traffic goes through it.
 // Without it, two players behind different NATs cannot find each other.
-const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }];
+const STUN_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }];
+
+// The ICE servers for a build: STUN always, plus the TURN relay the build names (data/build.json
+// "turn": { urls, username, credential }), which is what gets two players behind strict symmetric
+// NATs connected. A TURN server relays the game's bytes, so it costs bandwidth; without one the
+// connection is STUN only and may fail.
+const iceServersFor = build => {
+	const turn = build && build.turn;
+	if (!turn || !turn.urls || !turn.urls.length)
+		return STUN_SERVERS;
+
+	return STUN_SERVERS.concat([{ urls: turn.urls, username: turn.username, credential: turn.credential }]);
+};
 
 // How long to wait for ICE gathering before giving up and sending the code as it is (the
 // candidates that have arrived are in the SDP; the rest would need trickle ICE, which a single
@@ -56,8 +68,10 @@ function waitForIce(pc) {
 	});
 }
 
-// getTransport() returns the SessionTransport exports (OpenRA.Web.SessionTransport).
-export function createRtcModule(getTransport) {
+// getTransport() returns the SessionTransport exports (OpenRA.Web.SessionTransport); build is
+// data/build.json, read for its TURN relay.
+export function createRtcModule(getTransport, build) {
+	const iceServers = iceServersFor(build);
 	let pc = null;
 	let channel = null;
 	let role = null;
@@ -101,7 +115,7 @@ export function createRtcModule(getTransport) {
 	};
 
 	const newPeer = () => {
-		pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+		pc = new RTCPeerConnection({ iceServers });
 		pc.onconnectionstatechange = () => {
 			if (!pc || closed || pc.connectionState !== 'failed' && pc.connectionState !== 'disconnected')
 				return;
