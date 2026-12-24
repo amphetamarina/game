@@ -81,6 +81,8 @@ namespace OpenRA.Server
 
 			if (stream is InPageServer.ServerEnd end)
 				end.Connection = this;
+			else if (stream is InPageServer.RemoteEnd remote)
+				remote.Connection = this;
 		}
 
 		/// <summary>True when this connection runs over a byte stream instead of a socket.</summary>

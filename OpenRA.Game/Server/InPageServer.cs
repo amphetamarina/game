@@ -91,6 +91,57 @@ namespace OpenRA.Server
 			Server.AcceptStreamConnection(serverSide, endPoint);
 		}
 
+		/// <summary>
+		/// The server's end of a remote client's stream: the guest's WebRTC DataChannel. The page owns the
+		/// channel and gives it to us as two delegates (send bytes, close); the page calls Receive() when
+		/// a message arrives and StreamClosed() when the channel closes.
+		/// </summary>
+		public sealed class RemoteEnd : IStreamTransport
+		{
+			public Connection Connection;
+			readonly Action<ArraySegment<byte>> send;
+			readonly Action close;
+			bool closed;
+
+			public RemoteEnd(Action<ArraySegment<byte>> send, Action close)
+			{
+				this.send = send;
+				this.close = close;
+			}
+
+			public void Send(ArraySegment<byte> data)
+			{
+				if (!closed)
+					send(data);
+			}
+
+			public void Close()
+			{
+				if (closed)
+					return;
+
+				closed = true;
+				close();
+			}
+
+			/// <summary>Bytes from the remote client (called by the page when a DataChannel message arrives).</summary>
+			public void Receive(byte[] data)
+			{
+				if (!closed)
+					Connection?.Receive(data);
+			}
+
+			/// <summary>The DataChannel closed (called by the page).</summary>
+			public void StreamClosed()
+			{
+				if (closed)
+					return;
+
+				closed = true;
+				Connection?.StreamClosed();
+			}
+		}
+
 		/// <summary>The server's end of an in-memory byte stream.</summary>
 		internal sealed class ServerEnd : IStreamTransport
 		{
