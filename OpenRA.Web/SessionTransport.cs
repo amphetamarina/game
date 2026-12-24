@@ -163,7 +163,7 @@ namespace OpenRA.Web
 		}
 
 		[JSExport]
-		public static void OnHostClose(string reason)
+		public static void OnHostClose(string reason, string error)
 		{
 			hostEnd?.StreamClosed();
 		}
@@ -187,9 +187,11 @@ namespace OpenRA.Web
 		}
 
 		[JSExport]
-		public static void OnGuestClose(string reason)
+		public static void OnGuestClose(string reason, string error)
 		{
-			guestEnd?.Closed(reason);
+			// error is a sentence for the player when the connection was lost (the host left or the
+			// network dropped); null when the player closed the session themselves.
+			guestEnd?.Closed(reason, error);
 		}
 
 		/// <summary>Runs one frame of the in-page server, if this page is hosting.</summary>
@@ -242,13 +244,13 @@ namespace OpenRA.Web
 					listener.OnReceive(data);
 			}
 
-			public void Closed(string reason)
+			public void Closed(string reason, string error)
 			{
 				if (closed)
 					return;
 
 				closed = true;
-				listener.OnClose(reason, null);
+				listener.OnClose(reason, error);
 			}
 		}
 	}
