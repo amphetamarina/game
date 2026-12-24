@@ -1,0 +1,86 @@
+// Copyright (c) The OpenRA Developers and Contributors
+// This file is part of OpenRA, which is free software. It is made
+// available to you under the terms of the GNU General Public License
+// as published by the Free Software Foundation, either version 3 of
+// the License, or (at your option) any later version. For more
+// information, see COPYING.
+
+// The end of the match: at 10:00 OpenRA's TimeLimitManager expires and ConquestVictoryConditions
+// awards the win to the player with the highest Experience, then MissionObjectives ends the world.
+// This module watches for that and puts a screen over the game: who won, both players' Experience,
+// and a button that reloads the page to host or join another match (the in-page server is one-shot).
+//
+// The data comes from NetDiagnostics.Result() (NetDiagnostics.cs), which reads the local world's
+// Player.WinState and PlayerStatistics.Experience.
+
+const $ = id => document.getElementById(id);
+
+export function installResultScreen(net) {
+	const panel = $('result');
+	if (!panel)
+		return null;
+
+	const status = $('result-status');
+	const rows = $('result-rows');
+	const again = $('result-again');
+	const localName = $('result-local');
+
+	let shown = false;
+	let lastGameOver = false;
+
+	const show = result => {
+		shown = true;
+		const players = (result.players || []).slice().sort((a, b) => b.experience - a.experience);
+		const me = players.find(p => p.local);
+		const winner = players.find(p => p.winState === 'Won') || players[0];
+
+		if (me && winner)
+			status.textContent = winner.local
+				? `You win with ${winner.experience} Experience.`
+				: `${winner.name} wins with ${winner.experience} Experience.`;
+		else
+			status.textContent = 'The match is over.';
+
+		if (me)
+			localName.textContent = `You are ${me.name}.`;
+
+		rows.textContent = '';
+		for (const p of players) {
+			const row = document.createElement('div');
+			row.className = 'result-row' + (p.winState === 'Won' ? ' won' : '');
+			const name = document.createElement('span');
+			name.className = 'result-name';
+			name.textContent = p.name + (p.local ? ' (you)' : '');
+			const exp = document.createElement('span');
+			exp.className = 'result-exp';
+			exp.textContent = `${p.experience} Experience`;
+			const extra = document.createElement('span');
+			extra.className = 'result-extra';
+			extra.textContent = `${p.kills} units, ${p.buildingsKilled} buildings destroyed`;
+			row.append(name, exp, extra);
+			rows.append(row);
+		}
+
+		panel.hidden = false;
+	};
+
+	again.onclick = () => location.reload();
+
+	const watch = () => {
+		let result = null;
+		try {
+			result = net.Result();
+		} catch (e) { /* not booted yet */ }
+
+		if (result) {
+			lastGameOver = result.gameOver;
+			if (result.gameOver && !shown)
+				show(result);
+		}
+
+		requestAnimationFrame(watch);
+	};
+
+	watch();
+	return panel;
+}

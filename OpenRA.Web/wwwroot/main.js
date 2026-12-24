@@ -21,6 +21,7 @@ import { installKeyboard } from './playra-keyboard.js';
 import { keyboardDebugRequested, showKeyboardDiagnostics } from './playra-keyboard-debug.js';
 import { createRtcModule } from './playra-rtc.js';
 import { installSessionPanel } from './playra-session.js';
+import { installResultScreen } from './playra-result.js';
 
 const params = new URLSearchParams(location.search);
 
@@ -1047,6 +1048,8 @@ async function main() {
 	watchFullscreenButton();
 	// The invite panel over the main menu: host a match in this page, or join one with a code.
 	PlayRA.sessionPanel = installSessionPanel(sessionExports, host);
+	// The end of the match: the winner by Experience at 10:00, with a Play again button.
+	PlayRA.resultScreen = installResultScreen(PlayRA.net);
 	const { sleep } = startFrameLoop(host, exited);
 	if (build.mapData && !mapsBundle)
 		loadDeferredMaps(at(build.mapData), FS, host, sleep);

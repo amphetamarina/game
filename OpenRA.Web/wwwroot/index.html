@@ -89,6 +89,21 @@
 		#session .row button { flex: 1; }
 		#session textarea { width: 100%; box-sizing: border-box; height: 76px; resize: vertical; font: 11px/1.3 ui-monospace, monospace; color: #eee; background: #1a1010; border: 1px solid #533; border-radius: 3px; padding: 4px; }
 		#session label { color: #aaa; }
+		/* The end of the match: who won and both players' Experience. */
+		#result { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(8, 6, 6, 0.86); z-index: 30; }
+		#result[hidden] { display: none; }
+		#result-box { width: min(460px, calc(100vw - 32px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 20px; background: #1a1010; border: 1px solid #633; border-radius: 4px; color: #ddd; font-size: 14px; }
+		#result h2 { margin: 0; font-size: 18px; color: #eee; }
+		#result-status { color: #eee; font-size: 15px; }
+		#result-local { color: #999; font-size: 12px; }
+		#result-rows { display: flex; flex-direction: column; gap: 8px; }
+		.result-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 10px; border-left: 3px solid #533; background: #221515; }
+		.result-row.won { border-left-color: #c94; background: #2a1d12; }
+		.result-name { color: #eee; }
+		.result-exp { color: #fc9; font-variant-numeric: tabular-nums; }
+		.result-extra { grid-column: 1 / -1; color: #999; font-size: 12px; }
+		#result-again { align-self: stretch; min-height: 40px; }
+		#result-note { color: #999; font-size: 12px; }
 	</style>
 </head>
 <body data-phase="loading">
@@ -137,6 +152,17 @@
 			<label for="session-answer-out">2. Send this answer code back</label>
 			<textarea id="session-answer-out" readonly></textarea>
 			<button id="session-copy-answer" type="button">Copy answer code</button>
+		</div>
+	</div>
+	<!-- the end of the match: who won, by Experience, and a way back to the invite panel -->
+	<div id="result" hidden>
+		<div id="result-box">
+			<h2>Time is up</h2>
+			<div id="result-status">The match is over.</div>
+			<div id="result-local"></div>
+			<div id="result-rows"></div>
+			<div id="result-note">The winner is the player with the most Experience after 10 minutes.</div>
+			<button id="result-again" type="button">Play again</button>
 		</div>
 	</div>
 	<script src="playra-boot-check.js"></script>
