@@ -977,7 +977,9 @@ async function main() {
 		restart: () => restart(),
 		copyText: text => page.copyText(text, canvas),
 	});
-	page.guardLeaving(() => net.openCount() > 0 && PlayRA.phase !== 'exited');
+	// A session counts as a connection too: the host's tab is the game server, so closing it ends
+	// the match for both players.
+	page.guardLeaving(() => (net.openCount() > 0 || rtc.active()) && PlayRA.phase !== 'exited');
 
 	setPhase('staging', 'Installing');
 	const FS = Module.FS;
