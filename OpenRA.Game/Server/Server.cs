@@ -115,7 +115,7 @@ namespace OpenRA.Server
 		const string GameStarted = "notification-game-started";
 
 		public readonly MersenneTwister Random = new();
-		public readonly ServerType Type;
+		public ServerType Type { get; private set; }
 		public bool IsMultiplayer => Type == ServerType.Dedicated || Type == ServerType.Multiplayer;
 
 		public readonly List<Connection> Conns = [];
@@ -129,18 +129,18 @@ namespace OpenRA.Server
 
 		// Managed by LobbyCommands
 		public MapPreview Map;
-		public readonly MapStatusCache MapStatusCache;
+		public MapStatusCache MapStatusCache;
 		public GameSave GameSave;
 		public FrozenSet<string> MapPool;
 
 		// Default to the next frame for ServerType.Local - MP servers take the value from the selected GameSpeed.
 		public int OrderLatency = 1;
 
-		readonly int randomSeed;
+		int randomSeed;
 		readonly List<TcpListener> listeners = [];
-		readonly IPNetwork[] trustedProxies;
+		IPNetwork[] trustedProxies;
 		readonly TypeDictionary serverTraits = [];
-		readonly PlayerDatabase playerDatabase;
+		PlayerDatabase playerDatabase;
 
 		OrderBuffer orderBuffer;
 
@@ -153,8 +153,8 @@ namespace OpenRA.Server
 		readonly List<GameInformation.Player> worldPlayers = [];
 		readonly Stopwatch pingUpdated = Stopwatch.StartNew();
 
-		public readonly VoteKickTracker VoteKickTracker;
-		readonly PlayerMessageTracker playerMessageTracker;
+		public VoteKickTracker VoteKickTracker;
+		PlayerMessageTracker playerMessageTracker;
 
 		public ServerState State
 		{
@@ -237,6 +237,16 @@ namespace OpenRA.Server
 			}
 		}
 
+		// In-page server (browser host): no sockets, no threads. The host feeds it connections over byte
+		// streams and calls Tick() once per frame. See InPageServer in OpenRA.Game/Server/InPageServer.cs.
+		public bool InPage { get; }
+
+		public Server(ServerSettings settings, ModData modData, ServerType type)
+		{
+			InPage = true;
+			Initialize(settings, modData, type);
+		}
+
 		public Server(List<IPEndPoint> endpoints, ServerSettings settings, ModData modData, ServerType type)
 		{
 			Log.AddChannel("server", "server.log", true);
@@ -303,55 +313,7 @@ namespace OpenRA.Server
 			if (listeners.Count == 0)
 				throw lastException;
 
-			Type = type;
-			Settings = settings;
-
-			Settings.Name = Game.Settings.SanitizedServerName(Settings.Name);
-
-			ModData = modData;
-
-			playerDatabase = modData.GetOrCreate<PlayerDatabase>();
-
-			randomSeed = (int)DateTime.Now.ToBinary();
-
-			if (IsMultiplayer && settings.EnableGeoIP)
-				GeoIP.Initialize();
-
-			if (IsMultiplayer)
-				Nat.TryForwardPort(Settings.ListenPort, Settings.ListenPort);
-
-			foreach (var trait in modData.Manifest.ServerTraits)
-				serverTraits.Add(modData.ObjectCreator.CreateObject<ServerTrait>(trait));
-
-			serverTraits.TrimExcess();
-
-			MapStatusCache = new MapStatusCache(modData, MapStatusChanged, type == ServerType.Dedicated && settings.EnableLintChecks);
-
-			playerMessageTracker = new PlayerMessageTracker(this, DispatchOrdersToClient, SendFluentMessageTo);
-			VoteKickTracker = new VoteKickTracker(this);
-
-			LobbyInfo = new Session
-			{
-				GlobalSettings =
-				{
-					RandomSeed = randomSeed,
-					ServerName = settings.Name,
-					EnableSingleplayer = settings.EnableSingleplayer || Type != ServerType.Dedicated,
-					EnableMapGeneration = settings.EnableMapGeneration,
-					EnableSyncReports = settings.EnableSyncReports,
-					GameUid = Guid.NewGuid().ToString(),
-					Dedicated = Type == ServerType.Dedicated
-				}
-			};
-
-			if (Settings.RecordReplays && Type == ServerType.Dedicated)
-			{
-				recorder = new ReplayRecorder(() => Game.TimestampedFilename(extra: "-Server"));
-
-				// We only need one handshake to initialize the replay.
-				// Add it now, then ignore the redundant handshakes from each client
-				RecordFakeHandshake();
-			}
+			Initialize(settings, modData, type);
 
 			new Thread(_ =>
 			{
@@ -408,6 +370,151 @@ namespace OpenRA.Server
 				Conns.Clear();
 			})
 			{ IsBackground = true, Name = "ServerThread" }.Start();
+		}
+
+		void Initialize(ServerSettings settings, ModData modData, ServerType type)
+		{
+			Type = type;
+			Settings = settings;
+
+			Settings.Name = Game.Settings.SanitizedServerName(Settings.Name);
+
+			ModData = modData;
+
+			playerDatabase = modData.GetOrCreate<PlayerDatabase>();
+
+			randomSeed = (int)DateTime.Now.ToBinary();
+
+			if (IsMultiplayer && settings.EnableGeoIP && !InPage)
+				GeoIP.Initialize();
+
+			if (IsMultiplayer && !InPage)
+				Nat.TryForwardPort(Settings.ListenPort, Settings.ListenPort);
+
+			foreach (var trait in modData.Manifest.ServerTraits)
+				serverTraits.Add(modData.ObjectCreator.CreateObject<ServerTrait>(trait));
+
+			serverTraits.TrimExcess();
+
+			MapStatusCache = new MapStatusCache(modData, MapStatusChanged, type == ServerType.Dedicated && settings.EnableLintChecks);
+
+			playerMessageTracker = new PlayerMessageTracker(this, DispatchOrdersToClient, SendFluentMessageTo);
+			VoteKickTracker = new VoteKickTracker(this);
+
+			LobbyInfo = new Session
+			{
+				GlobalSettings =
+				{
+					RandomSeed = randomSeed,
+					ServerName = settings.Name,
+					EnableSingleplayer = settings.EnableSingleplayer || Type != ServerType.Dedicated,
+					EnableMapGeneration = settings.EnableMapGeneration,
+					EnableSyncReports = settings.EnableSyncReports,
+					GameUid = Guid.NewGuid().ToString(),
+					Dedicated = Type == ServerType.Dedicated
+				}
+			};
+
+			if (Settings.RecordReplays && Type == ServerType.Dedicated)
+			{
+				recorder = new ReplayRecorder(() => Game.TimestampedFilename(extra: "-Server"));
+
+				// We only need one handshake to initialize the replay.
+				// Add it now, then ignore the redundant handshakes from each client
+				RecordFakeHandshake();
+			}
+
+			if (InPage)
+			{
+				// Note: at least one of these is required to set the initial LobbyInfo.Map and MapStatus
+				foreach (var t in serverTraits.WithInterface<INotifyServerStart>())
+					t.ServerStarted(this);
+
+				Log.Write("server", $"Initial mod: {ModData.Manifest.Id}");
+				Log.Write("server", $"Initial map: {LobbyInfo.GlobalSettings.Map}");
+			}
+		}
+
+		/// <summary>
+		/// Runs one iteration of the server loop. In-page servers have no thread: the host calls this
+		/// once per frame, after feeding the connections their bytes.
+		/// </summary>
+		public void Tick()
+		{
+			foreach (var c in Conns)
+				if (c.IsStream)
+					c.Tick();
+
+			while (events.TryTake(out var e, 0))
+				e.Invoke(this);
+
+			if (State == ServerState.ShuttingDown)
+			{
+				EndGame();
+				foreach (var t in serverTraits.WithInterface<INotifyServerShutdown>())
+					t.ServerShutdown(this);
+
+				foreach (var c in Conns)
+					c.Dispose();
+
+				Conns.Clear();
+				return;
+			}
+
+			foreach (var t in serverTraits.WithInterface<ITick>())
+				t.Tick(this);
+
+			if (State == ServerState.GameStarted)
+			{
+				foreach (var (playerIndex, scale) in orderBuffer.GetTickScales())
+				{
+					var frame = CreateTickScaleFrame(scale);
+					var con = Conns.SingleOrDefault(c => c.PlayerIndex == playerIndex);
+
+					if (con != null && con.Validated)
+						DispatchFrameToClient(con, playerIndex, frame);
+				}
+			}
+		}
+
+		/// <summary>In-page server: accepts a client whose bytes arrive over a stream instead of a socket.</summary>
+		public void AcceptStreamConnection(Network.IStreamTransport transport, EndPoint endPoint)
+		{
+			if (State != ServerState.WaitingPlayers)
+			{
+				transport.Close();
+				return;
+			}
+
+			var token = Convert.ToBase64String(OpenRA.Exts.MakeArray(256, _ => (byte)Random.Next()));
+			var newConn = new Connection(this, transport, endPoint, token);
+			Conns.Add(newConn);
+
+			try
+			{
+				var ms = new MemoryStream(8);
+				ms.Write(ProtocolVersion.Handshake);
+				ms.Write(newConn.PlayerIndex);
+				newConn.TrySendData(ms.ToArray());
+
+				var request = new HandshakeRequest
+				{
+					Mod = ModData.Manifest.Id,
+					Version = ModData.Manifest.Metadata.Version,
+					AuthToken = token
+				};
+
+				DispatchOrdersToClient(newConn, 0, 0, new Order("HandshakeRequest", null, false)
+				{
+					Type = OrderType.Handshake,
+					IsImmediate = true,
+					TargetString = request.Serialize()
+				}.Serialize());
+			}
+			catch (Exception e)
+			{
+				Log.Write("server", $"Handshake for client {newConn.EndPoint} failed: {e}");
+			}
 		}
 
 		int nextPlayerIndex;
@@ -652,7 +759,7 @@ namespace OpenRA.Server
 					}
 				}
 
-				if (!IsMultiplayer)
+				if (!IsMultiplayer || InPage)
 				{
 					// Local servers can only be joined by the local client, so we can trust their identity without validation
 					client.Fingerprint = handshake.Fingerprint;
