@@ -19,6 +19,8 @@ import * as page from './playra-page.js';
 import { showSplash } from './playra-splash.js';
 import { installKeyboard } from './playra-keyboard.js';
 import { keyboardDebugRequested, showKeyboardDiagnostics } from './playra-keyboard-debug.js';
+import { createRtcModule } from './playra-rtc.js';
+import { installSessionPanel } from './playra-session.js';
 
 const params = new URLSearchParams(location.search);
 
@@ -960,6 +962,13 @@ async function main() {
 	let transport = null;
 	const net = createNetModule(() => transport);
 	setModuleImports('playra-net', net);
+	// The serverless session transport (SessionTransport.cs): the page's RTCPeerConnection and
+	// DataChannel, driven by the engine's exports. The module is registered before Boot so the
+	// engine can import it as soon as the first session starts.
+	let sessionExports = null;
+	const rtc = createRtcModule(() => sessionExports);
+	setModuleImports('playra-rtc', rtc);
+	PlayRA.rtc = rtc;
 	// The engine shows errors it recovered from (a UI action that failed) as a notice, asks for a
 	// restart ("Restart Now" in its settings) through restart() and copies the forum key with copyText().
 	setModuleImports('playra-page', {
@@ -994,6 +1003,8 @@ async function main() {
 
 	PlayRA.exports = host;
 	PlayRA.allExports = exports;
+	sessionExports = exports.OpenRA.Web.SessionTransport;
+	PlayRA.session = sessionExports;
 	transport = exports.OpenRA.Web.WebSocketTransport;
 	PlayRA.net = exports.OpenRA.Web.NetDiagnostics;
 	PlayRA.netStatus = () => JSON.parse(PlayRA.net.Status());
@@ -1034,6 +1045,8 @@ async function main() {
 	if (keyboardDebug)
 		showKeyboardDiagnostics(keyboard);
 	watchFullscreenButton();
+	// The invite panel over the main menu: host a match in this page, or join one with a code.
+	PlayRA.sessionPanel = installSessionPanel(sessionExports, host);
 	const { sleep } = startFrameLoop(host, exited);
 	if (build.mapData && !mapsBundle)
 		loadDeferredMaps(at(build.mapData), FS, host, sleep);

@@ -79,6 +79,16 @@
 		#splash-footer a { color: #c99; }
 		#splash-footer a:hover { color: #fcc; }
 		#splash-footer p { margin: 0; }
+		/* The serverless invite panel: shown over the main menu once the game is running. */
+		#session { position: fixed; right: 12px; top: 12px; width: min(360px, calc(100vw - 24px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: rgba(22, 14, 14, 0.94); border: 1px solid #633; border-radius: 4px; color: #ddd; font-size: 13px; z-index: 20; }
+		#session[hidden], #session [hidden] { display: none; }
+		#session h2 { margin: 0; font-size: 15px; color: #eee; }
+		#session-status { min-height: 2.6em; color: #bbb; }
+		#session button { align-self: stretch; }
+		#session .row { display: flex; gap: 6px; }
+		#session .row button { flex: 1; }
+		#session textarea { width: 100%; box-sizing: border-box; height: 76px; resize: vertical; font: 11px/1.3 ui-monospace, monospace; color: #eee; background: #1a1010; border: 1px solid #533; border-radius: 3px; padding: 4px; }
+		#session label { color: #aaa; }
 	</style>
 </head>
 <body data-phase="loading">
@@ -104,6 +114,31 @@
 	<button id="fullscreen" type="button" hidden title="Fullscreen (Alt+Enter)">Fullscreen</button>
 	<div id="maps-status" role="status" hidden></div>
 	<div id="notice" role="status" hidden><span id="notice-text"></span><button id="notice-close" type="button">Close</button></div>
+	<!-- serverless session: the host's page runs the game server, the two players swap two codes -->
+	<div id="session" hidden>
+		<h2>Play with a friend</h2>
+		<div id="session-status">No server: one of you hosts, the other joins with a code.</div>
+		<div class="row">
+			<button id="session-host-button" type="button">Host a match</button>
+			<button id="session-join-button" type="button">Join a match</button>
+		</div>
+		<div id="session-host" hidden>
+			<label for="session-invite">1. Send this invite code to your opponent</label>
+			<textarea id="session-invite" readonly></textarea>
+			<button id="session-copy-invite" type="button">Copy invite code</button>
+			<label for="session-answer-in">2. Paste their answer code here</label>
+			<textarea id="session-answer-in"></textarea>
+			<button id="session-accept-answer" type="button">Connect</button>
+		</div>
+		<div id="session-join" hidden>
+			<label for="session-invite-in">1. Paste the invite code you received</label>
+			<textarea id="session-invite-in"></textarea>
+			<button id="session-accept-invite" type="button">Accept invite</button>
+			<label for="session-answer-out">2. Send this answer code back</label>
+			<textarea id="session-answer-out" readonly></textarea>
+			<button id="session-copy-answer" type="button">Copy answer code</button>
+		</div>
+	</div>
 	<script src="playra-boot-check.js"></script>
 	<script type="module" src="main.js"></script>
 </body>
