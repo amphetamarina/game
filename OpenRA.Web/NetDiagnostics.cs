@@ -146,6 +146,53 @@ namespace OpenRA.Web
 			return sb.ToString();
 		}
 
+		/// <summary>
+		/// The end of the match: whether it is over, who won, and both players' Experience (the score
+		/// the 10 minute rule decides on). Empty object while no match has ended. The result screen
+		/// (playra-result.js) reads it.
+		/// </summary>
+		[JSExport]
+		public static string Result()
+		{
+			var om = Game.BrowserOrderManager;
+			var world = om?.World;
+			var sb = new StringBuilder();
+			using (var w = new Utf8JsonWriterString(sb))
+			{
+				var j = w.Writer;
+				j.WriteStartObject();
+				j.WriteBoolean("gameOver", world?.IsGameOver ?? false);
+				j.WriteString("worldType", world?.Type.ToString() ?? "none");
+				j.WriteString("localPlayer", world?.LocalPlayer?.ResolvedPlayerName ?? "");
+				j.WriteBoolean("localWon", world?.LocalPlayer?.WinState == OpenRA.WinState.Won);
+				j.WriteNumber("worldTick", world?.WorldTick ?? 0);
+				j.WriteStartArray("players");
+				if (world?.Players != null)
+				{
+					foreach (var p in world.Players)
+					{
+						if (p.NonCombatant || !p.Playable)
+							continue;
+
+						var stats = p.PlayerActor?.TraitOrDefault<OpenRA.Mods.Common.Traits.PlayerStatistics>();
+						j.WriteStartObject();
+						j.WriteString("name", p.ResolvedPlayerName);
+						j.WriteString("winState", p.WinState.ToString());
+						j.WriteNumber("experience", stats?.Experience ?? 0);
+						j.WriteNumber("kills", stats?.UnitsKilled ?? 0);
+						j.WriteNumber("buildingsKilled", stats?.BuildingsKilled ?? 0);
+						j.WriteBoolean("local", p == world.LocalPlayer);
+						j.WriteEndObject();
+					}
+				}
+
+				j.WriteEndArray();
+				j.WriteEndObject();
+			}
+
+			return sb.ToString();
+		}
+
 		/// <summary>Sends a lobby/server command (as the lobby UI does), e.g. "slot_bot Multi1 0 normal".</summary>
 		[JSExport]
 		public static void Command(string text)
