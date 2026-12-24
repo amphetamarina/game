@@ -39,8 +39,11 @@ jobs:
         with:
           dotnet-version: '10.0.403'
 
-      - name: Install wasm-tools 10.0.114
-        run: dotnet workload install wasm-tools
+      # The workload set is pinned so the packs match build-web.sh: workload 10.0.403 ships the
+      # Mono browser-wasm runtime 10.0.14 and emscripten 3.1.56. Without --version the newest set
+      # (11.x) is installed and build-web.sh rejects its packs.
+      - name: Install wasm-tools (workload set 10.0.403)
+        run: dotnet workload install wasm-tools --version 10.0.403
 
       - name: Build the bundle
         env:
