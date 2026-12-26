@@ -113,20 +113,20 @@ function dismiss(text) {
 }
 
 const NOTICES = {
-	quota: 'The browser storage for this site is full, so settings, replays and maps are not being saved any more. Free some space (for example, delete old replays in the game) or use "Reset saved data" on the loading screen.',
-	write: 'Saving settings, replays or maps in this browser failed; changes may be lost when the page closes.',
-	restore: 'The saved settings could not be read, so the game started with default settings. "Reset saved data" on the loading screen clears them.',
-	skipped: 'Some saved files could not be restored and were skipped.',
-	maps: 'The game\'s built-in maps could not be downloaded yet; the page keeps trying once a minute. Until they arrive, the map list holds only one built-in map and the maps downloaded from the OpenRA resource center, and a lobby on another built-in map shows that map as missing.',
-	mapsBroken: 'The game\'s built-in maps could not be added. Reload the page to try again.',
-	clock: 'This browser blocked the background clock the game uses in hidden tabs. If you switch to another tab or window during a multiplayer match, the game slows down for every player: keep this tab visible while you play.',
-	restart: 'The game did not restart: the changed settings could not be saved in this browser, and a restart reloads the page, which would lose them. If the browser storage for this site is full, free some space (for example, delete old replays in the game) and press Restart Now again.',
+	quota: 'O armazenamento do navegador para este site está cheio, então configurações, replays e mapas não estão mais sendo salvos. Libere espaço (por exemplo, apague replays antigos no jogo) ou use "Apagar dados salvos" na tela de carregamento.',
+	write: 'Falhou ao salvar configurações, replays ou mapas neste navegador; as mudanças podem se perder quando a página fechar.',
+	restore: 'Não foi possível ler as configurações salvas, então o jogo começou com as configurações padrão. "Apagar dados salvos" na tela de carregamento limpa esses dados.',
+	skipped: 'Alguns arquivos salvos não puderam ser restaurados e foram ignorados.',
+	maps: 'Os mapas internos do jogo ainda não puderam ser baixados; a página continua tentando uma vez por minuto. Até eles chegarem, a lista de mapas tem só um mapa interno e os baixados do centro de recursos do OpenRA, e um lobby em outro mapa interno mostra esse mapa como ausente.',
+	mapsBroken: 'Não foi possível adicionar os mapas internos do jogo. Recarregue a página para tentar de novo.',
+	clock: 'Este navegador bloqueou o relógio em segundo plano que o jogo usa em abas escondidas. Se você trocar para outra aba ou janela durante uma partida multijogador, o jogo fica mais lento para todos: deixe esta aba visível enquanto joga.',
+	restart: 'O jogo não reiniciou: as configurações alteradas não puderam ser salvas neste navegador, e reiniciar recarrega a página, o que as perderia. Se o armazenamento do navegador para este site estiver cheio, libere espaço (por exemplo, apague replays antigos no jogo) e clique em Reiniciar agora de novo.',
 };
 
 // Reset saved data: deletes the saved support directory (settings, profile, replays, maps), keeps
 // the game content, reloads. The way out when saved data keeps the page from starting.
 async function resetSaved() {
-	if (!confirm('Delete the settings, player profile, replays and downloaded maps this site saved in this browser? The game content stays.'))
+	if (!confirm('Apagar as configurações, o perfil do jogador, os replays e os mapas baixados que este site salvou neste navegador? O conteúdo do jogo fica.'))
 		return;
 
 	if (PlayRA.support)
@@ -137,7 +137,7 @@ async function resetSaved() {
 		PlayRA.resetDone = true;
 	} catch (e) {
 		PlayRA.errors.push(`reset: ${e}`);
-		alert(`Resetting the saved data failed: ${e && e.message || e}. Clear this site's data in the browser settings instead.`);
+		alert(`Não foi possível apagar os dados salvos: ${e && e.message || e}. Limpe os dados deste site nas configurações do navegador.`);
 		return;
 	}
 
@@ -167,11 +167,11 @@ async function restart() {
 // storage notice is up and the page stays: a reload would lose it.
 async function exited() {
 	if (!splash) {
-		setPhase('exited', 'The game was closed. Reload the page to play again.');
+		setPhase('exited', 'O jogo foi fechado. Recarregue a página para jogar de novo.');
 		return;
 	}
 
-	setPhase('exited', 'Returning to the start screen');
+	setPhase('exited', 'Voltando para a tela inicial');
 	try {
 		if (!PlayRA.support || await PlayRA.support.flush()) {
 			location.reload();
@@ -181,7 +181,7 @@ async function exited() {
 		PlayRA.errors.push(`quit: ${e}`);
 	}
 
-	ui.step.textContent = 'The game was closed. Reload the page to play again.';
+	ui.step.textContent = 'O jogo foi fechado. Recarregue a página para jogar de novo.';
 }
 
 // Lets the page repaint (status text) before a long synchronous call. A hidden page gets no animation
@@ -335,7 +335,7 @@ async function loadContent(build, store) {
 	const started = now();
 	if (build.content) {
 		const bundle = await fetchBundle(at('data/content'), (received, total) =>
-			progress.set('content', 'Game content (local test build)', received, total));
+			progress.set('content', 'Conteúdo do jogo (build de teste local)', received, total));
 		PlayRA.load.content = { source: 'bundle', ms: now() - started };
 		return { bundle };
 	}
@@ -353,11 +353,11 @@ async function loadContent(build, store) {
 			ui.step.textContent = text;
 		},
 		onProgress: ({ received, total, mirror }) =>
-			progress.set('content', `Game content${mirror ? ` (mirror ${mirror})` : ''}`, received, total || received),
+			progress.set('content', `Conteúdo do jogo${mirror ? ` (espelho ${mirror})` : ''}`, received, total || received),
 	});
 
 	if (result.source === 'cache')
-		progress.set('content', 'Game content: saved in this browser', 0, 0);
+		progress.set('content', 'Conteúdo do jogo: salvo neste navegador', 0, 0);
 
 	PlayRA.load.content = { source: result.source, bytes: result.bytes, downloaded: result.downloaded, mirrors: result.mirrors, ms: now() - started };
 
@@ -703,11 +703,11 @@ async function loadDeferredMaps(prefix, FS, host, sleep) {
 		const busy = state.state === 'downloading' || state.state === 'retrying' || state.state === 'loading';
 		ui.mapsStatus.hidden = !busy || inMatch();
 		if (state.state === 'loading')
-			ui.mapsStatus.textContent = `Adding maps: ${state.loaded} / ${state.maps}`;
+			ui.mapsStatus.textContent = `Adicionando mapas: ${state.loaded} / ${state.maps}`;
 		else if (state.state === 'retrying')
-			ui.mapsStatus.textContent = `Maps download failed, trying again in ${Math.max(0, Math.ceil((state.retryAt - now()) / 1000))} s`;
+			ui.mapsStatus.textContent = `Falha ao baixar os mapas, tentando de novo em ${Math.max(0, Math.ceil((state.retryAt - now()) / 1000))} s`;
 		else
-			ui.mapsStatus.textContent = state.total ? `Downloading maps: ${MB(state.received)} / ${MB(state.total)} MB` : 'Downloading maps';
+			ui.mapsStatus.textContent = state.total ? `Baixando mapas: ${MB(state.received)} / ${MB(state.total)} MB` : 'Baixando mapas';
 	};
 
 	const statusTimer = setInterval(show, 1000);
@@ -863,7 +863,7 @@ function watchFullscreenButton() {
 const SAVED_FOR_PLAYER = ['/support/Screenshots/', '/support/Replays/'];
 
 async function main() {
-	setPhase(splash ? 'splash' : 'loading', 'Starting');
+	setPhase(splash ? 'splash' : 'loading', 'Iniciando');
 	ui.retry.addEventListener('click', () => location.reload());
 	ui.reset.addEventListener('click', () => resetSaved());
 	ui.noticeClose.addEventListener('click', () => {
@@ -877,14 +877,14 @@ async function main() {
 			throw new Error(`${r.status} ${r.statusText}`);
 		return r.json();
 	}).catch(e => {
-		throw new Error(`Failed to download data/build.json (${e && e.message || e}). Check the connection and try again.`);
+		throw new Error(`Falha ao baixar data/build.json (${e && e.message || e}). Verifique a conexão e tente de novo.`);
 	});
 	devBuild = build.dev === true;
 	document.querySelector('#panel h1').textContent = `OpenRA: ${modTitle()}`;
 	document.title = `OpenRA: ${modTitle()}`;
 	const storageName = PlayRA.storageName = storageNameFor(build);
 	if (build.contentUrl)
-		ui.note.textContent = 'First visit: the original Red Alert game files (freeware), about 13 MB, are downloaded from this site and kept in this browser, so later visits start without downloading them again.';
+		ui.note.textContent = 'Primeira visita: os arquivos originais de Dune 2000 (gratuitos), cerca de 13 MB, são baixados deste site e ficam guardados neste navegador, então as visitas seguintes começam sem baixar de novo.';
 	if (!devBuild && [...params.keys()].some(k => DEBUG_PARAMS.includes(k)))
 		console.warn('[playra] debug URL parameters are ignored: this is not a dev build');
 
@@ -904,18 +904,18 @@ async function main() {
 		PlayRA.splash = {};
 		const choice = await showSplash(splash, { build, at, storePromise, contentManifest, state: PlayRA.splash });
 		PlayRA.splash.fullscreen = choice.fullscreen;
-		setPhase('loading', 'Starting');
+		setPhase('loading', 'Iniciando');
 	}
 
 	// Extra Mono runtime options for experiments, e.g. ?rt=--no-jiterpreter-traces-enabled
 	// and environment variables, e.g. ?env=MONO_GC_PARAMS=nursery-size=64m
 	const frameworkBytes = build.frameworkBytes || 12e6;
-	progress.set('framework', 'Game engine', 0, frameworkBytes);
+	progress.set('framework', 'Motor do jogo', 0, frameworkBytes);
 	let builder = dotnet
 		.withModuleConfig({
 			canvas,
 			onDownloadResourceProgress: (loaded, total) =>
-				progress.set('framework', 'Game engine', Math.round((total ? loaded / total : 0) * frameworkBytes), frameworkBytes),
+				progress.set('framework', 'Motor do jogo', Math.round((total ? loaded / total : 0) * frameworkBytes), frameworkBytes),
 		})
 		// The loader would fetch every resource with cache: 'no-cache' (a revalidation per file per
 		// visit). The _framework files are fingerprinted and served as immutable (tools/publish.py),
@@ -936,24 +936,24 @@ async function main() {
 		builder = builder.withEnvironmentVariable(env.substring(0, eq), env.substring(eq + 1));
 	}
 
-	setPhase('downloading', 'Downloading');
+	setPhase('downloading', 'Baixando');
 	// A replay launched at boot (dev builds: ?arg=Launch.Replay=...) needs its map before the engine
 	// starts: then the maps package is part of the loading screen, as before it was split off.
 	const mapsAtBoot = Boolean(build.mapData) && debugParams('arg').some(a => a.startsWith('Launch.Replay='));
 	const [runtime, engine, content, store, mapsBundle] = await Promise.all([
 		builder.create().then(r => {
 			PlayRA.load.frameworkMs = now();
-			progress.set('framework', 'Game engine', frameworkBytes, frameworkBytes);
+			progress.set('framework', 'Motor do jogo', frameworkBytes, frameworkBytes);
 			return r;
 		}),
 		fetchBundle(at(build.engineData || 'data/engine'), (received, total) =>
-			progress.set('engine', 'Engine data', received, total)).then(b => {
+			progress.set('engine', 'Dados do motor', received, total)).then(b => {
 			PlayRA.load.engineMs = now();
 			return b;
 		}),
 		storePromise.then(s => loadContent(build, s)),
 		storePromise,
-		mapsAtBoot ? fetchBundle(at(build.mapData), (received, total) => progress.set('maps', 'Maps', received, total)) : null,
+		mapsAtBoot ? fetchBundle(at(build.mapData), (received, total) => progress.set('maps', 'Mapas', received, total)) : null,
 	]);
 
 	if (!engine)
@@ -984,7 +984,7 @@ async function main() {
 	// the match for both players.
 	page.guardLeaving(() => (net.openCount() > 0 || rtc.active()) && PlayRA.phase !== 'exited');
 
-	setPhase('staging', 'Installing');
+	setPhase('staging', 'Instalando');
 	const FS = Module.FS;
 	FS.mkdirTree('/support');
 	let staged = stageBundle(FS, engine);
@@ -1019,7 +1019,7 @@ async function main() {
 		console.log('[playra] lua self-test:\n' + r);
 	}
 
-	setPhase('booting', 'Starting the game (the page does not respond for a few seconds)');
+	setPhase('booting', 'Iniciando o jogo (a página não responde por alguns segundos)');
 	await nextPaint();
 	// The render size is fixed at boot, so it is taken now, from the window as it is (fullscreen when
 	// the player chose it; on a phone, the part of it outside the notch and the home indicator). ?w= and

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
 	<meta charset="utf-8">
 	<!-- interactive-widget: the on-screen keyboard shrinks only the visible part of the page, not the page (Chrome's
@@ -111,58 +111,58 @@
 	<!-- splash -->
 	<div id="overlay">
 		<div id="panel">
-			<h1>OpenRA: Red Alert</h1>
-			<div id="step">Loading</div>
+			<h1>OpenRA: Dune 2000</h1>
+			<div id="step">Carregando</div>
 			<progress id="bar" max="1" value="0"></progress>
 			<div id="detail"></div>
-			<div id="note" hidden>First visit: the original Red Alert game files (freeware) are downloaded from the official OpenRA mirrors, about 13 MB, and kept in this browser, so later visits start without downloading them again.</div>
+			<div id="note" hidden>Primeira visita: os arquivos originais de Dune 2000 (gratuitos) são baixados dos espelhos oficiais do OpenRA, cerca de 13 MB, e ficam guardados neste navegador, então as visitas seguintes começam sem baixar de novo.</div>
 			<div id="failure">
 				<div id="error"></div>
-				<button id="retry" type="button">Try again</button>
+				<button id="retry" type="button">Tentar de novo</button>
 			</div>
 			<div id="footer">
-				<div id="hint">Fullscreen: Alt+Enter. The game uses the F-keys and Tab, so the browser's shortcuts for them are off while it runs.</div>
-				<button id="reset" type="button" title="Deletes the settings, profile, replays and maps saved in this browser (the game content stays)">Reset saved data</button>
+				<div id="hint">Tela cheia: Alt+Enter ou F11. O jogo usa as teclas F e Tab, então os atalhos do navegador para elas ficam desligados enquanto ele roda.</div>
+				<button id="reset" type="button" title="Apaga as configurações, o perfil, os replays e os mapas salvos neste navegador (o conteúdo do jogo fica)">Apagar dados salvos</button>
 			</div>
 		</div>
 	</div>
-	<button id="fullscreen" type="button" hidden title="Fullscreen (Alt+Enter)">Fullscreen</button>
+	<button id="fullscreen" type="button" hidden title="Tela cheia (Alt+Enter)">Tela cheia</button>
 	<div id="maps-status" role="status" hidden></div>
-	<div id="notice" role="status" hidden><span id="notice-text"></span><button id="notice-close" type="button">Close</button></div>
+	<div id="notice" role="status" hidden><span id="notice-text"></span><button id="notice-close" type="button">Fechar</button></div>
 	<!-- serverless session: the host's page runs the game server, the two players swap two codes -->
 	<div id="session" hidden>
-		<h2>Play with a friend</h2>
-		<div id="session-status">No server: one of you hosts, the other joins with a code.</div>
+		<h2>Jogue com um amigo</h2>
+		<div id="session-status">Sem servidor: um de vocês hospeda, o outro entra com um código.</div>
 		<div class="row">
-			<button id="session-host-button" type="button">Host a match</button>
-			<button id="session-join-button" type="button">Join a match</button>
+			<button id="session-host-button" type="button">Hospedar uma partida</button>
+			<button id="session-join-button" type="button">Entrar em uma partida</button>
 		</div>
 		<div id="session-host" hidden>
-			<label for="session-invite">1. Send this invite link to your opponent</label>
+			<label for="session-invite">1. Envie este link de convite para o seu adversário</label>
 			<textarea id="session-invite" readonly></textarea>
-			<button id="session-copy-invite" type="button">Copy invite link</button>
-			<label for="session-answer-in">2. Paste their answer code here</label>
+			<button id="session-copy-invite" type="button">Copiar link de convite</button>
+			<label for="session-answer-in">2. Cole aqui o código de resposta dele</label>
 			<textarea id="session-answer-in"></textarea>
-			<button id="session-accept-answer" type="button">Connect</button>
+			<button id="session-accept-answer" type="button">Conectar</button>
 		</div>
 		<div id="session-join" hidden>
-			<label for="session-invite-in">1. Paste the invite link or code you received</label>
+			<label for="session-invite-in">1. Cole o link de convite ou o código que você recebeu</label>
 			<textarea id="session-invite-in"></textarea>
-			<button id="session-accept-invite" type="button">Accept invite</button>
-			<label for="session-answer-out">2. Send this answer code back</label>
+			<button id="session-accept-invite" type="button">Aceitar convite</button>
+			<label for="session-answer-out">2. Envie este código de resposta de volta</label>
 			<textarea id="session-answer-out" readonly></textarea>
-			<button id="session-copy-answer" type="button">Copy answer code</button>
+			<button id="session-copy-answer" type="button">Copiar código de resposta</button>
 		</div>
 	</div>
 	<!-- the end of the match: who won, by Experience, and a way back to the invite panel -->
 	<div id="result" hidden>
 		<div id="result-box">
-			<h2>Time is up</h2>
-			<div id="result-status">The match is over.</div>
+			<h2>O tempo acabou</h2>
+			<div id="result-status">A partida terminou.</div>
 			<div id="result-local"></div>
 			<div id="result-rows"></div>
-			<div id="result-note">The winner is the player with the most Experience after 10 minutes.</div>
-			<button id="result-again" type="button">Play again</button>
+			<div id="result-note">Vence o jogador com mais Experiência depois de 10 minutos.</div>
+			<button id="result-again" type="button">Jogar de novo</button>
 		</div>
 	</div>
 	<script src="playra-boot-check.js"></script>

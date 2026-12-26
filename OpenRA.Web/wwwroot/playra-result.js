@@ -36,13 +36,13 @@ export function installResultScreen(net) {
 
 		if (me && winner)
 			status.textContent = winner.local
-				? `You win with ${winner.experience} Experience.`
-				: `${winner.name} wins with ${winner.experience} Experience.`;
+				? `Você ganhou com ${winner.experience} de Experiência.`
+				: `${winner.name} ganhou com ${winner.experience} de Experiência.`;
 		else
-			status.textContent = 'The match is over.';
+			status.textContent = 'A partida terminou.';
 
 		if (me)
-			localName.textContent = `You are ${me.name}.`;
+			localName.textContent = `Você é ${me.name}.`;
 
 		rows.textContent = '';
 		for (const p of players) {
@@ -50,13 +50,13 @@ export function installResultScreen(net) {
 			row.className = 'result-row' + (p.winState === 'Won' ? ' won' : '');
 			const name = document.createElement('span');
 			name.className = 'result-name';
-			name.textContent = p.name + (p.local ? ' (you)' : '');
+			name.textContent = p.name + (p.local ? ' (você)' : '');
 			const exp = document.createElement('span');
 			exp.className = 'result-exp';
-			exp.textContent = `${p.experience} Experience`;
+			exp.textContent = `${p.experience} de Experiência`;
 			const extra = document.createElement('span');
 			extra.className = 'result-extra';
-			extra.textContent = `${p.kills} units, ${p.buildingsKilled} buildings destroyed`;
+			extra.textContent = `${p.kills} unidades, ${p.buildingsKilled} construções destruídas`;
 			row.append(name, exp, extra);
 			rows.append(row);
 		}

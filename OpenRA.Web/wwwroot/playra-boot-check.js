@@ -15,7 +15,7 @@ window.addEventListener('error', e => {
 	if (!(script instanceof HTMLScriptElement) || script.type !== 'module' || window.PlayRA)
 		return;
 
-	document.getElementById('error').textContent = 'The game\'s page could not be downloaded completely. Check the connection and try again.';
+	document.getElementById('error').textContent = 'A página do jogo não pôde ser baixada por completo. Verifique a conexão e tente de novo.';
 	document.getElementById('retry').addEventListener('click', () => location.reload());
 	document.body.dataset.phase = 'error';
 }, true);

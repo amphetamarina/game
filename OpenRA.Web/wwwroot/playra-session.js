@@ -62,20 +62,20 @@ export function installSessionPanel(session, host) {
 	$('session-host-button').onclick = async () => {
 		try {
 			show('host');
-			say('Starting the match server in this page...');
+			say('Iniciando o servidor da partida nesta página...');
 			const map = session.HostSession('');
-			say('Creating the invite link...');
+			say('Criando o link de convite...');
 			const code = await session.CreateInvite();
 			inviteOut.value = linkOf(code);
-			say(`Invite link ready (map ${map}). Send it to your opponent, then paste their answer below.`);
+			say(`Link de convite pronto (mapa ${map}). Envie para o seu adversário e cole a resposta dele abaixo.`);
 		} catch (e) {
-			say(`Could not host: ${e && e.message || e}`);
+			say(`Não foi possível hospedar: ${e && e.message || e}`);
 		}
 	};
 
 	$('session-join-button').onclick = () => {
 		show('join');
-		say('Paste the invite link you received.');
+		say('Cole o link de convite que você recebeu.');
 	};
 
 	// Opened from an invite link: go straight to the join box with the code filled in.
@@ -86,7 +86,7 @@ export function installSessionPanel(session, host) {
 
 		show('join');
 		inviteIn.value = linkOf(decodeURIComponent(m[1]));
-		say('Invite link opened. Click Accept invite, then send the answer code back.');
+		say('Link de convite aberto. Clique em Aceitar convite e envie o código de resposta de volta.');
 		return true;
 	};
 
@@ -94,16 +94,16 @@ export function installSessionPanel(session, host) {
 		try {
 			const code = codeOf(inviteIn.value);
 			if (!code) {
-				say('Paste the invite link first.');
+				say('Cole o link de convite primeiro.');
 				return;
 			}
 
-			say('Reading the invite link...');
+			say('Lendo o link de convite...');
 			answerOut.value = await session.AcceptInvite(code);
-			say('Answer code ready. Send it back to the host, then the match starts.');
+			say('Código de resposta pronto. Envie de volta para quem hospedou e a partida começa.');
 			session.JoinSession();
 		} catch (e) {
-			say(`Could not join: ${e && e.message || e}`);
+			say(`Não foi possível entrar: ${e && e.message || e}`);
 		}
 	};
 
@@ -111,15 +111,15 @@ export function installSessionPanel(session, host) {
 		try {
 			const code = answerIn.value.trim();
 			if (!code) {
-				say('Paste the answer code first.');
+				say('Cole o código de resposta primeiro.');
 				return;
 			}
 
-			say('Connecting to your opponent...');
+			say('Conectando ao seu adversário...');
 			await session.AcceptAnswer(code);
-			say('Connected. Waiting for the match to start...');
+			say('Conectado. Esperando a partida começar...');
 		} catch (e) {
-			say(`Could not connect: ${e && e.message || e}`);
+			say(`Não foi possível conectar: ${e && e.message || e}`);
 		}
 	};
 
@@ -127,10 +127,10 @@ export function installSessionPanel(session, host) {
 		button.onclick = async () => {
 			try {
 				await navigator.clipboard.writeText(field.value);
-				say('Copied.');
+				say('Copiado.');
 			} catch (e) {
 				field.select();
-				say('Select and copy the code.');
+				say('Selecione e copie o código.');
 			}
 		};
 	};

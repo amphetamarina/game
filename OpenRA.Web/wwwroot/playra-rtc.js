@@ -110,8 +110,8 @@ export function createRtcModule(getTransport, build) {
 		};
 
 		ch.onclose = () => end(
-			role === 'host' ? 'The guest left' : 'The host left',
-			role === 'host' ? 'The other player left the match.' : 'The host left the match. Reload the page to host or join again.');
+			role === 'host' ? 'O convidado saiu' : 'Quem hospedou saiu',
+			role === 'host' ? 'O outro jogador saiu da partida.' : 'Quem hospedou saiu da partida. Recarregue a página para hospedar ou entrar de novo.');
 	};
 
 	const newPeer = () => {
@@ -123,12 +123,12 @@ export function createRtcModule(getTransport, build) {
 			console.warn(`[playra] session connection ${pc.connectionState}`);
 			// disconnected can recover on its own; failed cannot. Give disconnected a moment.
 			if (pc.connectionState === 'failed')
-				end('The connection failed', 'The connection to the other player was lost. Reload the page to host or join again.');
+				end('A conexão falhou', 'A conexão com o outro jogador foi perdida. Recarregue a página para hospedar ou entrar de novo.');
 			else {
 				const peer = pc;
 				setTimeout(() => {
 					if (pc === peer && !closed && peer.connectionState === 'disconnected')
-						end('The connection dropped', 'The connection to the other player was lost. Reload the page to host or join again.');
+						end('A conexão caiu', 'A conexão com o outro jogador foi perdida. Recarregue a página para hospedar ou entrar de novo.');
 				}, 5000);
 			}
 		};
