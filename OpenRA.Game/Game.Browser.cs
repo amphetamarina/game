@@ -109,6 +109,20 @@ namespace OpenRA
 		/// </summary>
 		public static Func<string, Task<bool>> BrowserCopyText;
 
+		/// <summary>
+		/// Set by the browser host: the text of the last paste event in the page (Ctrl+V in the game's text
+		/// fields). SDL's emscripten build has no clipboard hook, so SDL keeps its own buffer inside the wasm
+		/// and never sees the browser's clipboard; the page listens to the browser's paste event instead.
+		/// </summary>
+		public static Func<string> BrowserGetClipboardText;
+
+		/// <summary>
+		/// Set by the browser host: puts text on the system clipboard from the game's text fields (Ctrl+C and
+		/// Ctrl+X). Called while the engine handles the key, in its own frame; the page copies with a copy
+		/// event and execCommand, which need no clipboard permission.
+		/// </summary>
+		public static Action<string> BrowserSetClipboardText;
+
 		/// <summary>How many UI actions failed and sent the player back to the main menu (diagnostics).</summary>
 		public static int BrowserUiActionsFailed { get; private set; }
 

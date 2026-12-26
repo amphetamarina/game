@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
 	<meta charset="utf-8">
 	<!-- interactive-widget: the on-screen keyboard shrinks only the visible part of the page, not the page (Chrome's
@@ -79,6 +79,31 @@
 		#splash-footer a { color: #c99; }
 		#splash-footer a:hover { color: #fcc; }
 		#splash-footer p { margin: 0; }
+		/* The serverless invite panel: shown over the main menu once the game is running. */
+		#session { position: fixed; right: 12px; top: 12px; width: min(360px, calc(100vw - 24px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: rgba(22, 14, 14, 0.94); border: 1px solid #633; border-radius: 4px; color: #ddd; font-size: 13px; z-index: 20; }
+		#session[hidden], #session [hidden] { display: none; }
+		#session h2 { margin: 0; font-size: 15px; color: #eee; }
+		#session-status { min-height: 2.6em; color: #bbb; }
+		#session button { align-self: stretch; }
+		#session .row { display: flex; gap: 6px; }
+		#session .row button { flex: 1; }
+		#session textarea { width: 100%; box-sizing: border-box; height: 76px; resize: vertical; font: 11px/1.3 ui-monospace, monospace; color: #eee; background: #1a1010; border: 1px solid #533; border-radius: 3px; padding: 4px; }
+		#session label { color: #aaa; }
+		/* The end of the match: who won and both players' Experience. */
+		#result { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(8, 6, 6, 0.86); z-index: 30; }
+		#result[hidden] { display: none; }
+		#result-box { width: min(460px, calc(100vw - 32px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 20px; background: #1a1010; border: 1px solid #633; border-radius: 4px; color: #ddd; font-size: 14px; }
+		#result h2 { margin: 0; font-size: 18px; color: #eee; }
+		#result-status { color: #eee; font-size: 15px; }
+		#result-local { color: #999; font-size: 12px; }
+		#result-rows { display: flex; flex-direction: column; gap: 8px; }
+		.result-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 10px; border-left: 3px solid #533; background: #221515; }
+		.result-row.won { border-left-color: #c94; background: #2a1d12; }
+		.result-name { color: #eee; }
+		.result-exp { color: #fc9; font-variant-numeric: tabular-nums; }
+		.result-extra { grid-column: 1 / -1; color: #999; font-size: 12px; }
+		#result-again { align-self: stretch; min-height: 40px; }
+		#result-note { color: #999; font-size: 12px; }
 	</style>
 </head>
 <body data-phase="loading">
@@ -86,24 +111,60 @@
 	<!-- splash -->
 	<div id="overlay">
 		<div id="panel">
-			<h1>OpenRA: Red Alert</h1>
-			<div id="step">Loading</div>
+			<h1>OpenRA: Dune 2000</h1>
+			<div id="step">Carregando</div>
 			<progress id="bar" max="1" value="0"></progress>
 			<div id="detail"></div>
-			<div id="note" hidden>First visit: the original Red Alert game files (freeware) are downloaded from the official OpenRA mirrors, about 13 MB, and kept in this browser, so later visits start without downloading them again.</div>
+			<div id="note" hidden>Primeira visita: os arquivos originais de Dune 2000 (gratuitos) são baixados dos espelhos oficiais do OpenRA, cerca de 13 MB, e ficam guardados neste navegador, então as visitas seguintes começam sem baixar de novo.</div>
 			<div id="failure">
 				<div id="error"></div>
-				<button id="retry" type="button">Try again</button>
+				<button id="retry" type="button">Tentar de novo</button>
 			</div>
 			<div id="footer">
-				<div id="hint">Fullscreen: Alt+Enter. The game uses the F-keys and Tab, so the browser's shortcuts for them are off while it runs.</div>
-				<button id="reset" type="button" title="Deletes the settings, profile, replays and maps saved in this browser (the game content stays)">Reset saved data</button>
+				<div id="hint">Tela cheia: Alt+Enter ou F11. O jogo usa as teclas F e Tab, então os atalhos do navegador para elas ficam desligados enquanto ele roda.</div>
+				<button id="reset" type="button" title="Apaga as configurações, o perfil, os replays e os mapas salvos neste navegador (o conteúdo do jogo fica)">Apagar dados salvos</button>
 			</div>
 		</div>
 	</div>
-	<button id="fullscreen" type="button" hidden title="Fullscreen (Alt+Enter)">Fullscreen</button>
+	<button id="fullscreen" type="button" hidden title="Tela cheia (Alt+Enter)">Tela cheia</button>
 	<div id="maps-status" role="status" hidden></div>
-	<div id="notice" role="status" hidden><span id="notice-text"></span><button id="notice-close" type="button">Close</button></div>
+	<div id="notice" role="status" hidden><span id="notice-text"></span><button id="notice-close" type="button">Fechar</button></div>
+	<!-- serverless session: the host's page runs the game server, the two players swap two codes -->
+	<div id="session" hidden>
+		<h2>Jogue com um amigo</h2>
+		<div id="session-status">Sem servidor: um de vocês hospeda, o outro entra com um código.</div>
+		<div class="row">
+			<button id="session-host-button" type="button">Hospedar uma partida</button>
+			<button id="session-join-button" type="button">Entrar em uma partida</button>
+		</div>
+		<div id="session-host" hidden>
+			<label for="session-invite">1. Envie este link de convite para o seu adversário</label>
+			<textarea id="session-invite" readonly></textarea>
+			<button id="session-copy-invite" type="button">Copiar link de convite</button>
+			<label for="session-answer-in">2. Cole aqui o código de resposta dele</label>
+			<textarea id="session-answer-in"></textarea>
+			<button id="session-accept-answer" type="button">Conectar</button>
+		</div>
+		<div id="session-join" hidden>
+			<label for="session-invite-in">1. Cole o link de convite ou o código que você recebeu</label>
+			<textarea id="session-invite-in"></textarea>
+			<button id="session-accept-invite" type="button">Aceitar convite</button>
+			<label for="session-answer-out">2. Envie este código de resposta de volta</label>
+			<textarea id="session-answer-out" readonly></textarea>
+			<button id="session-copy-answer" type="button">Copiar código de resposta</button>
+		</div>
+	</div>
+	<!-- the end of the match: who won, by Experience, and a way back to the invite panel -->
+	<div id="result" hidden>
+		<div id="result-box">
+			<h2>Fim de jogo</h2>
+			<div id="result-status">A partida terminou.</div>
+			<div id="result-local"></div>
+			<div id="result-rows"></div>
+			<div id="result-note">A partida acaba quando um dos jogadores fica sem unidades e construções.</div>
+			<button id="result-again" type="button">Jogar de novo</button>
+		</div>
+	</div>
 	<script src="playra-boot-check.js"></script>
 	<script type="module" src="main.js"></script>
 </body>

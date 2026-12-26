@@ -55,6 +55,14 @@ namespace OpenRA.Web
 		[return: JSMarshalAs<JSType.Promise<JSType.Boolean>>]
 		private static partial Task<bool> JsCopyText(string text);
 
+		/// <summary>The text of the page's last paste event, for the game's text fields (page module "playra-page").</summary>
+		[JSImport("clipboardText", "playra-page")]
+		private static partial string JsClipboardText();
+
+		/// <summary>Puts text on the browser's clipboard from the game's text fields (page module "playra-page").</summary>
+		[JSImport("setClipboardText", "playra-page")]
+		private static partial void JsSetClipboardText(string text);
+
 		/// <summary>Initializes the engine and loads the mod and its shellmap. Blocks until done.</summary>
 		[JSExport]
 		public static void Boot(string[] args)
@@ -64,10 +72,12 @@ namespace OpenRA.Web
 
 			try
 			{
-				Network.NetworkConnection.StreamTransportFactory = WebSocketTransport.Open;
+				Network.NetworkConnection.StreamTransportFactory = SessionTransport.Open;
 				Game.BrowserNotify = JsNotify;
 				Game.BrowserRestart = JsRestart;
 				Game.BrowserCopyText = JsCopyText;
+				Game.BrowserGetClipboardText = JsClipboardText;
+				Game.BrowserSetClipboardText = JsSetClipboardText;
 				Game.BrowserInitialize(args);
 			}
 			catch (Exception e)
@@ -88,6 +98,7 @@ namespace OpenRA.Web
 			bool running;
 			try
 			{
+				SessionTransport.Tick();
 				running = Game.BrowserFrame(render);
 			}
 			catch (Exception e)
@@ -117,6 +128,7 @@ namespace OpenRA.Web
 			bool running;
 			try
 			{
+				SessionTransport.Tick();
 				running = Game.BrowserFrame(Game.BrowserFrameKind.Logic);
 			}
 			catch (Exception e)

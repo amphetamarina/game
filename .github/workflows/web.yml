@@ -1,0 +1,78 @@
+name: Web build and GitHub Pages
+
+# Builds the Dune 2000 browser bundle (OpenRA.Web) and publishes it to the gh-pages branch, which
+# serves https://amphetamarina.github.io/game/. The build is a dev build: the page runs its own
+# server in the host's tab and joins over a WebRTC DataChannel, so no game server is involved.
+
+on:
+  push:
+    branches: [feat/browser-host]
+    paths:
+      - 'OpenRA.Web/**'
+      - 'OpenRA.Game/**'
+      - 'OpenRA.Mods.*/**'
+      - 'mods/d2k/**'
+      - 'mods/d2k-content/**'
+      - 'mods/common/**'
+      - 'mods/common-content/**'
+      - 'build-web.sh'
+      - '.github/workflows/web.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: web-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build d2k browser bundle
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@v4
+
+      # The runner image ships a newer SDK (11.x) whose workload manifests conflict with the
+      # 10.0.403 set, so .NET 10.0.403 is installed into its own directory and that is the only
+      # dotnet the job sees. The workload set is pinned for the same reason: workload 10.0.403
+      # ships the Mono browser-wasm runtime 10.0.14 and emscripten 3.1.56 that build-web.sh
+      # requires, while an unpinned install pulls the 11.x set.
+      - name: Install .NET 10.0.403 and wasm-tools
+        run: |
+          curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+          bash /tmp/dotnet-install.sh --version 10.0.403 --install-dir "$HOME/dotnet"
+          echo "$HOME/dotnet" >> "$GITHUB_PATH"
+          export DOTNET_ROOT="$HOME/dotnet"
+          export PATH="$HOME/dotnet:$PATH"
+          dotnet --version
+          dotnet workload install wasm-tools --version 10.0.403
+
+      - name: Build the bundle
+        env:
+          PLAYRA_DEV: '1'
+          PLAYRA_MODS: 'd2k'
+          PLAYRA_LINK_OPT: '-O1'
+          PLAYRA_CONTENT_URL: 'content'
+          PLAYRA_PAGE_TITLE: '10 Minutes of Dune'
+        run: ./build-web.sh
+
+      - name: Fetch the d2k content package
+        run: |
+          python3 OpenRA.Web/tools/fetch-content.py \
+            OpenRA.Web/obj/playra/stage/engine d2k OpenRA.Web/dist/content \
+            --manifest OpenRA.Web/dist/data/content-packages.json
+
+      - name: Publish to gh-pages
+        run: |
+          cd OpenRA.Web/dist
+          touch .nojekyll
+          git init -q -b gh-pages
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -q -m "build: d2k browser bundle from ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

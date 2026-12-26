@@ -109,6 +109,7 @@ OPENRA_HOSTS = ["https://master.openra.net", "https://resource.openra.net", "htt
 # the size of every package in the content plan: a new package fails the estimate until it is added here.
 CONTENT_SIZES = {
     "44241f68e69db9511db82cf83c174737ccda300b": 13502031,  # ra-quickinstall
+    "7bcaa55408a5e6995b43a0d02862c4e8574cf861": 13298113,  # d2k-quickinstall
 }
 
 

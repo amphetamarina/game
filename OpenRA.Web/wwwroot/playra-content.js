@@ -241,7 +241,7 @@ export async function ensureContent({ manifest, store, packageUrl, cache = 'no-s
 	const mirrors = [];
 	for (const [i, pkg] of packages.entries()) {
 		const url = packageUrl(manifest, pkg);
-		onStatus(`Downloading ${pkg.title}${packages.length > 1 ? ` (${i + 1}/${packages.length})` : ''}`);
+		onStatus(`Baixando ${pkg.title}${packages.length > 1 ? ` (${i + 1}/${packages.length})` : ''}`);
 		const progress = (received, total, mirror) => onProgress({ package: pkg.id, received, total, mirror });
 		let { data, mirror } = await download(url, progress, cache);
 		let hash = await sha1Hex(data);
@@ -254,7 +254,7 @@ export async function ensureContent({ manifest, store, packageUrl, cache = 'no-s
 		if (hash !== pkg.sha1)
 			throw new Error(`${pkg.title}: SHA1 ${hash} does not match ${pkg.sha1}`);
 
-		onStatus(`Installing ${pkg.title}`);
+		onStatus(`Instalando ${pkg.title}`);
 		for (const [path, bytes] of await unzip(data, pkg.extract))
 			files.set(path, bytes);
 

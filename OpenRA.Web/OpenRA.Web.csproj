@@ -29,7 +29,7 @@
 		<!-- Native build: link emscripten's SDL2, FreeType, OpenAL and WebGL 2 plus our Lua and GL shim. -->
 		<WasmBuildNative>true</WasmBuildNative>
 		<WasmCachePath Condition="'$(PlayraEmCache)' != ''">$(PlayraEmCache)</WasmCachePath>
-		<EmccInitialHeapSize>268435456</EmccInitialHeapSize>
+		<EmccInitialHeapSize>67108864</EmccInitialHeapSize>
 		<EmccMaximumHeapSize>2147483648</EmccMaximumHeapSize>
 		<EmccExtraLDFlags>-sUSE_SDL=2 -sUSE_FREETYPE=1 -lopenal -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES3=1 -sGL_ENABLE_GET_PROC_ADDRESS=1 -sSUPPORT_LONGJMP=wasm</EmccExtraLDFlags>
 
@@ -102,6 +102,7 @@
 		<ProjectReference Include="..\OpenRA.Platforms.Default\OpenRA.Platforms.Default.csproj" />
 		<ProjectReference Include="..\OpenRA.Mods.Common\OpenRA.Mods.Common.csproj" />
 		<ProjectReference Include="..\OpenRA.Mods.Cnc\OpenRA.Mods.Cnc.csproj" />
+		<ProjectReference Include="..\OpenRA.Mods.D2k\OpenRA.Mods.D2k.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

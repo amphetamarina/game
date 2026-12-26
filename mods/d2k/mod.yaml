@@ -145,6 +145,17 @@ FluentMessages:
 	d2k|fluent/chrome.ftl
 	d2k|fluent/hotkeys.ftl
 	d2k|fluent/rules.ftl
+	common|fluent/pt-BR/common.ftl
+	common|fluent/pt-BR/chrome.ftl
+	common|fluent/pt-BR/ingame-debug.ftl
+	common|fluent/pt-BR/hotkeys.ftl
+	common|fluent/pt-BR/rules.ftl
+	d2k|fluent/pt-BR/d2k.ftl
+	d2k|fluent/pt-BR/chrome.ftl
+	d2k|fluent/pt-BR/hotkeys.ftl
+	d2k|fluent/pt-BR/rules.ftl
+
+FluentCulture: pt-BR
 
 AllowUnusedFluentMessagesInExternalPackages: false
 
@@ -185,6 +196,7 @@ ServerTraits:
 	SkirmishLogic
 	PlayerPinger
 	MasterServerPinger
+	MatchAutoStart
 
 ChromeMetrics:
 	common|metrics.yaml

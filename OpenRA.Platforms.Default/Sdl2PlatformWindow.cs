@@ -510,12 +510,30 @@ namespace OpenRA.Platforms.Default
 		public string GetClipboardText()
 		{
 			VerifyThreadAffinity();
+
+			// Emscripten's SDL has no clipboard hook: SDL_GetClipboardText only returns what SDL itself was
+			// given, never what the player copied in another tab. The page's paste listener has the text.
+			if (OperatingSystem.IsBrowser())
+				return Game.BrowserGetClipboardText?.Invoke() ?? "";
+
 			return Sdl2Input.GetClipboardText();
 		}
 
 		public bool SetClipboardText(string text)
 		{
 			VerifyThreadAffinity();
+
+			// Same here: SDL only keeps the text in a buffer inside the wasm. The page puts it on the real
+			// clipboard with a copy event and execCommand('copy'), which needs no permission.
+			if (OperatingSystem.IsBrowser())
+			{
+				if (Game.BrowserSetClipboardText == null)
+					return false;
+
+				Game.BrowserSetClipboardText(text);
+				return true;
+			}
+
 			return Sdl2Input.SetClipboardText(text);
 		}
 

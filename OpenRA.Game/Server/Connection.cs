@@ -18,6 +18,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
+using OpenRA.Network;
 
 namespace OpenRA.Server
 {
@@ -44,6 +45,17 @@ namespace OpenRA.Server
 		readonly BlockingCollection<byte[]> sendQueue = [];
 		readonly Queue<int> pingHistory = [];
 
+		// Set when the connection runs over a byte stream instead of a socket (the in-page server, whose
+		// clients arrive over a WebRTC DataChannel). Such a connection has no thread: the host feeds it
+		// bytes with Receive() and calls Tick() once per frame.
+		readonly Server server;
+		readonly IStreamTransport stream;
+		readonly List<byte> streamReadBuffer = [];
+		ReceiveState streamState = ReceiveState.Header;
+		int streamExpectLength = 8;
+		int streamFrame;
+		readonly Stopwatch streamLastPingSent = Stopwatch.StartNew();
+
 		// endPoint is the client's address: the socket's remote end point, or the one named by a trusted proxy.
 		public Connection(Server server, Socket socket, EndPoint endPoint, string authToken)
 		{
@@ -56,6 +68,96 @@ namespace OpenRA.Server
 				Name = $"Client communication ({EndPoint}",
 				IsBackground = true
 			}.Start((server, socket));
+		}
+
+		// A connection over a byte stream, driven by the host (no socket, no thread).
+		public Connection(Server server, IStreamTransport stream, EndPoint endPoint, string authToken)
+		{
+			PlayerIndex = server.ChooseFreePlayerIndex();
+			AuthToken = authToken;
+			EndPoint = endPoint;
+			this.server = server;
+			this.stream = stream;
+
+			if (stream is InPageServer.ServerEnd end)
+				end.Connection = this;
+			else if (stream is InPageServer.RemoteEnd remote)
+				remote.Connection = this;
+		}
+
+		/// <summary>True when this connection runs over a byte stream instead of a socket.</summary>
+		public bool IsStream => stream != null;
+
+		/// <summary>The client's end of a stream was closed: drop the client.</summary>
+		public void StreamClosed()
+		{
+			server.OnConnectionDisconnect(this);
+		}
+
+		/// <summary>Bytes from the client, in stream mode. Called on the host's thread.</summary>
+		public void Receive(byte[] data)
+		{
+			if (data.Length == 0)
+				return;
+
+			lastReceivedTime = Game.RunTime;
+			TimeoutMessageShown = false;
+			streamReadBuffer.AddRange(data);
+			ParseStream();
+		}
+
+		/// <summary>Once per frame in stream mode: sends the server's ping and parses what has arrived.</summary>
+		public void Tick()
+		{
+			if (streamLastPingSent.ElapsedMilliseconds > 1000 && TrySendData(CreatePingFrame()))
+				streamLastPingSent.Restart();
+		}
+
+		void ParseStream()
+		{
+			try
+			{
+				while (streamReadBuffer.Count >= streamExpectLength)
+				{
+					var bytes = streamReadBuffer.GetRange(0, streamExpectLength).ToArray();
+					streamReadBuffer.RemoveRange(0, streamExpectLength);
+
+					if (streamState == ReceiveState.Header)
+					{
+						streamExpectLength = BitConverter.ToInt32(bytes, 0) - 4;
+						streamFrame = BitConverter.ToInt32(bytes, 4);
+						streamState = ReceiveState.Data;
+
+						if (streamExpectLength < 0 || (server.IsMultiplayer && streamExpectLength > MaxOrderLength))
+						{
+							Log.Write("server", $"Closing connection to {EndPoint} because of excessive order length: {streamExpectLength}");
+							server.OnConnectionDisconnect(this);
+							return;
+						}
+					}
+					else
+					{
+						if (streamExpectLength == 10 && bytes[0] == (byte)OrderType.Ping)
+						{
+							if (pingHistory.Count == MaxPingSamples)
+								pingHistory.Dequeue();
+
+							pingHistory.Enqueue((int)(Game.RunTime - BitConverter.ToInt64(bytes, 1)));
+							server.OnConnectionPing(this, pingHistory.ToArray(), bytes[9]);
+						}
+						else
+							server.OnConnectionPacket(this, streamFrame, bytes);
+
+						streamExpectLength = 8;
+						streamState = ReceiveState.Header;
+					}
+				}
+			}
+			catch (Exception e)
+			{
+				Log.Write("server", $"Closing connection to {EndPoint} because of an invalid stream: {e.Message}");
+				server.OnConnectionDisconnect(this);
+			}
 		}
 
 		static byte[] CreatePingFrame()
@@ -195,6 +297,15 @@ namespace OpenRA.Server
 
 		public bool TrySendData(byte[] data)
 		{
+			if (stream != null)
+			{
+				if (sendQueue.IsAddingCompleted)
+					return false;
+
+				stream.Send(new ArraySegment<byte>(data));
+				return true;
+			}
+
 			if (sendQueue.IsAddingCompleted)
 				return false;
 
@@ -214,6 +325,7 @@ namespace OpenRA.Server
 		{
 			// Tell the sendReceiveThread that the socket should be closed
 			sendQueue.CompleteAdding();
+			stream?.Close();
 		}
 	}
 
