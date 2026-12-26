@@ -83,8 +83,9 @@ namespace OpenRA.Web
 		}
 
 		/// <summary>
-		/// Minutes the match lasts once it starts (the "timelimit" lobby option, 10 by default). The
-		/// end-to-end test sets 1 so it can watch the match end without waiting ten minutes.
+		/// Minutes the match lasts once it starts (the "timelimit" lobby option). Empty, the default,
+		/// leaves the lobby default of 0: no time limit. The end-to-end test sets 1 so it can watch
+		/// the match end without waiting.
 		/// </summary>
 		[JSExport]
 		public static void SetTimeLimit(string minutes)

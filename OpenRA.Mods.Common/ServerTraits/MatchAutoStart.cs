@@ -26,14 +26,13 @@ namespace OpenRA.Mods.Common.Server
 		// ServerTrait instances are created with no arguments, so these are constants.
 		const int Players = 2;
 		const string TimeLimitOption = "timelimit";
-		public const string DefaultTimeLimit = "10";
 
 		/// <summary>
-		/// Minutes the match lasts, as the "timelimit" lobby option. The page sets it before the
-		/// server starts (SessionTransport.HostSession): 10 in a real match, 1 in the end-to-end
-		/// test, which cannot wait ten minutes for the time limit to expire.
+		/// Minutes the match lasts, as the "timelimit" lobby option. Empty (the default) leaves the
+		/// lobby's own default, which is 0: no time limit, the match ends when one player loses.
+		/// The end-to-end test sets 1 so it can watch a match end without waiting.
 		/// </summary>
-		public static string TimeLimit = DefaultTimeLimit;
+		public static string TimeLimit = "";
 
 		bool started;
 
@@ -54,9 +53,10 @@ namespace OpenRA.Mods.Common.Server
 				if (humans.Any(c => c.State == Session.ClientState.Invalid))
 					return;
 
-				// The 10 minute rule is OpenRA's built-in Experience victory: TimeLimitManager
-				// reads this lobby option and ConquestVictoryConditions awards the win when it expires.
-				if (server.LobbyInfo.GlobalSettings.LobbyOptions.TryGetValue(TimeLimitOption, out var option))
+				// No time limit by default: the match ends by conquest (a player with no required
+				// units left loses). A caller that sets TimeLimit gets OpenRA's Experience rule
+				// instead, TimeLimitManager expiring and ConquestVictoryConditions picking the winner.
+				if (!string.IsNullOrEmpty(TimeLimit) && server.LobbyInfo.GlobalSettings.LobbyOptions.TryGetValue(TimeLimitOption, out var option))
 				{
 					option.Value = TimeLimit;
 					option.PreferredValue = TimeLimit;

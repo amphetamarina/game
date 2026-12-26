@@ -1053,7 +1053,7 @@ async function main() {
 	watchFullscreenButton();
 	// The invite panel over the main menu: host a match in this page, or join one with a code.
 	PlayRA.sessionPanel = installSessionPanel(sessionExports, host);
-	// The end of the match: the winner by Experience at 10:00, with a Play again button.
+	// The end of the match: the winner and both players' Experience, with a Play again button.
 	PlayRA.resultScreen = installResultScreen(PlayRA.net);
 	const { sleep } = startFrameLoop(host, exited);
 	if (build.mapData && !mapsBundle)

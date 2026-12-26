@@ -5,10 +5,11 @@
 // the License, or (at your option) any later version. For more
 // information, see COPYING.
 
-// The end of the match: at 10:00 OpenRA's TimeLimitManager expires and ConquestVictoryConditions
-// awards the win to the player with the highest Experience, then MissionObjectives ends the world.
-// This module watches for that and puts a screen over the game: who won, both players' Experience,
-// and a button that reloads the page to host or join another match (the in-page server is one-shot).
+// The end of the match: ConquestVictoryConditions marks the player who lost all required units as
+// Lost and the other as Won, then MissionObjectives ends the world. (A match started with a time
+// limit ends the same way, with the win going to the highest Experience.) This module watches for
+// that and puts a screen over the game: who won, both players' Experience, and a button that
+// reloads the page to host or join another match (the in-page server is one-shot).
 //
 // The data comes from NetDiagnostics.Result() (NetDiagnostics.cs), which reads the local world's
 // Player.WinState and PlayerStatistics.Experience.
