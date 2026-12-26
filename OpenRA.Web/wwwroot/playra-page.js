@@ -180,6 +180,14 @@ export function captureKeys({ isActive, keepDevTools = false }) {
 			return;
 		}
 
+		// F11 toggles fullscreen like the browser does; the game binds F11 to production slot 11, so the
+		// key still reaches it (the event is only default-prevented, not stopped).
+		if (e.key === 'F11') {
+			e.preventDefault();
+			toggleFullscreen();
+			return;
+		}
+
 		const fkey = /^F([1-9]|1[0-2])$/.test(e.key);
 		if (keepDevTools && (e.key === 'F12' || (e.ctrlKey && e.shiftKey && /^[ijc]$/i.test(e.key))))
 			return;
@@ -332,6 +340,89 @@ export async function copyText(text, refocus) {
 		if (refocus)
 			refocus.focus();
 	}
+}
+
+// The browser's clipboard for the game's text fields. SDL's emscripten build has no clipboard hook: its
+// SDL_GetClipboardText only returns what SDL itself was given, and SDL_SetClipboardText only writes to a
+// buffer inside the wasm. So the page bridges it: a paste event carries the clipboard text, and a copy
+// event with execCommand('copy') puts text there. execCommand works from the engine's frame without any
+// clipboard permission, which navigator.clipboard.writeText needs (and is refused without a click's user
+// gesture).
+//
+// SDL's emscripten key listener calls preventDefault on every keydown (it never starts text input), and
+// with the keydown prevented the browser does not fire the paste event at all. So the page takes Ctrl+V
+// away from SDL (stopImmediatePropagation, before SDL's document listener sees it), lets the browser do
+// its paste, and delivers the key to the engine from the paste handler (TextInput.Key), which then reads
+// the text through text(). Ctrl+C and Ctrl+X need none of this: the engine calls copy() itself.
+// The on-screen keyboard's input (playra-keyboard.js) handles its own paste and is left alone.
+export function installClipboard({ isActive = () => true } = {}) {
+	let lastPaste = '';
+	let clearTimer = 0;
+	let pendingCopy = null;
+	let pendingPasteModifiers = null;
+	let pasteTimer = 0;
+
+	const editable = target => {
+		const element = target && target.nodeType === Node.ELEMENT_NODE ? target : target && target.parentElement;
+		return !!(element && element.closest('input, textarea, [contenteditable]:not([contenteditable="false"])'));
+	};
+
+	const modifiersOf = e => (e.shiftKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.ctrlKey ? 4 : 0) | (e.metaKey ? 8 : 0);
+
+	window.addEventListener('keydown', e => {
+		if (!isActive() || !(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 'v' || editable(e.target))
+			return;
+
+		// Keep SDL from seeing this keydown, so the browser is free to fire the paste event.
+		e.stopImmediatePropagation();
+		pendingPasteModifiers = modifiersOf(e);
+		clearTimeout(pasteTimer);
+		// No paste event came (the clipboard is empty, or the browser refused): drop the pending key.
+		pasteTimer = setTimeout(() => { pendingPasteModifiers = null; }, 500);
+	}, true);
+
+	window.addEventListener('paste', e => {
+		if (editable(e.target) || !e.clipboardData)
+			return;
+
+		lastPaste = e.clipboardData.getData('text/plain') || '';
+		clearTimeout(clearTimer);
+		// The engine reads it in its next frame (a few ms); after this the text is stale.
+		clearTimer = setTimeout(() => { lastPaste = ''; }, 1000);
+
+		if (pendingPasteModifiers !== null) {
+			const modifiers = pendingPasteModifiers;
+			pendingPasteModifiers = null;
+			clearTimeout(pasteTimer);
+			// The Ctrl+V the page took from SDL: the engine's text field reads text() while handling it.
+			PlayRA.allExports?.OpenRA?.Web?.TextInput?.Key('v', modifiers);
+			lastPaste = '';
+		}
+	}, true);
+
+	const onCopy = e => {
+		if (pendingCopy === null)
+			return;
+
+		e.clipboardData.setData('text/plain', pendingCopy);
+		e.preventDefault();
+	};
+
+	return {
+		text: () => lastPaste,
+		copy: text => {
+			pendingCopy = text;
+			document.addEventListener('copy', onCopy, { once: true });
+			try {
+				document.execCommand('copy');
+			} catch (e) {
+				console.warn('[playra] clipboard copy failed:', e);
+			} finally {
+				pendingCopy = null;
+				document.removeEventListener('copy', onCopy);
+			}
+		},
+	};
 }
 
 // Prevents the browser's own menus and gestures over the game. Not in a text input of the page (the on-screen keyboard's,

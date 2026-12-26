@@ -895,6 +895,7 @@ async function main() {
 	page.routeMasterRequests(build.masterRelay ? resolveUrl(build.masterRelay) : '');
 	page.suppressBrowserUi(canvas);
 	page.captureKeys({ isActive: () => PlayRA.phase === 'running', keepDevTools: devBuild });
+	const clipboard = page.installClipboard({ isActive: () => PlayRA.phase === 'running' });
 	page.clampMouseAtEdges(canvas, () => PlayRA.phase === 'running');
 
 	const proxy = relayUrl(build);
@@ -976,6 +977,8 @@ async function main() {
 		notify: text => notify(text, true),
 		restart: () => restart(),
 		copyText: text => page.copyText(text, canvas),
+		clipboardText: () => clipboard.text(),
+		setClipboardText: text => clipboard.copy(text),
 	});
 	// A session counts as a connection too: the host's tab is the game server, so closing it ends
 	// the match for both players.
