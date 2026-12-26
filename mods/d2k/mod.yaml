@@ -154,8 +154,6 @@ FluentMessages:
 	d2k|fluent/pt-BR/chrome.ftl
 	d2k|fluent/pt-BR/hotkeys.ftl
 	d2k|fluent/pt-BR/rules.ftl
-	d2k|fluent/pt-BR/lua.ftl
-	d2k|fluent/pt-BR/campaign.ftl
 
 FluentCulture: pt-BR
 
