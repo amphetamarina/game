@@ -138,7 +138,7 @@ namespace OpenRA.Server
 
 		int randomSeed;
 		readonly List<TcpListener> listeners = [];
-		IPNetwork[] trustedProxies;
+		readonly IPNetwork[] trustedProxies = [];
 		readonly TypeDictionary serverTraits = [];
 		PlayerDatabase playerDatabase;
 
